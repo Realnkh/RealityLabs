@@ -1,0 +1,470 @@
+const bridge = window.realityLens;
+const poiDiscovery = window.PoiDiscovery;
+
+const ACTIVE_SCAN_DELAY_MS = 3_000;
+const STABLE_SCAN_DELAY_MS = 8_000;
+
+const state = {
+  sources: [],
+  selectedSource: null,
+  stream: null,
+  monitoring: false,
+  sampling: false,
+  sampleTimer: null,
+  previousFingerprint: '',
+  stableScanCount: 0,
+  collapsed: true,
+};
+
+const elements = {
+  app: document.querySelector('#app'),
+  collapsedOrb: document.querySelector('#collapsedOrb'),
+  orbState: document.querySelector('#orbState'),
+  barStatusText: document.querySelector('#barStatusText'),
+  barPrivacyText: document.querySelector('#barPrivacyText'),
+  collapseButton: document.querySelector('#collapseButton'),
+  closeButton: document.querySelector('#closeButton'),
+  refreshSourcesButton: document.querySelector('#refreshSourcesButton'),
+  sourceSelect: document.querySelector('#sourceSelect'),
+  previewWrap: document.querySelector('.preview-wrap'),
+  sourceThumbnail: document.querySelector('#sourceThumbnail'),
+  previewVideo: document.querySelector('#previewVideo'),
+  previewEmpty: document.querySelector('#previewEmpty'),
+  captureLabel: document.querySelector('#captureLabel'),
+  analysisCanvas: document.querySelector('#analysisCanvas'),
+  poiOverlay: document.querySelector('#poiOverlay'),
+  monitorBadge: document.querySelector('#monitorBadge'),
+  monitorButton: document.querySelector('#monitorButton'),
+  monitorButtonLabel: document.querySelector('#monitorButtonLabel'),
+  assuranceBadge: document.querySelector('#assuranceBadge'),
+  assessmentSummary: document.querySelector('#assessmentSummary'),
+  claimList: document.querySelector('#claimList'),
+  lastSample: document.querySelector('#lastSample'),
+  visualActivity: document.querySelector('#visualActivity'),
+};
+
+function setSummary(message, tone = 'unresolved') {
+  elements.assessmentSummary.classList.toggle('supported', tone === 'supported');
+  const paragraph = elements.assessmentSummary.querySelector('p');
+  paragraph.textContent = message;
+}
+
+function updateCompactBar() {
+  if (state.monitoring) {
+    elements.barStatusText.textContent = state.selectedSource
+      ? `Watching · ${state.selectedSource.name}`
+      : 'Watching selected source';
+    elements.barPrivacyText.textContent = 'Screen live';
+    return;
+  }
+
+  if (state.selectedSource) {
+    elements.barStatusText.textContent = `Selected · ${state.selectedSource.name}`;
+    elements.barPrivacyText.textContent = 'Capture off';
+    return;
+  }
+
+  elements.barStatusText.textContent = 'Ready · capture is off';
+  elements.barPrivacyText.textContent = 'Screen idle';
+}
+
+function setMonitoringUi(isMonitoring) {
+  state.monitoring = isMonitoring;
+  elements.previewWrap.classList.toggle('monitoring', isMonitoring);
+  elements.monitorBadge.classList.toggle('live', isMonitoring);
+  elements.monitorBadge.classList.toggle('idle', !isMonitoring);
+  elements.monitorBadge.lastChild.textContent = isMonitoring ? ' Live' : ' Off';
+  elements.monitorButton.classList.toggle('stop', isMonitoring);
+  elements.monitorButtonLabel.textContent = isMonitoring
+    ? 'Stop monitoring'
+    : 'Start monitoring';
+  elements.orbState.classList.toggle('live', isMonitoring);
+  updateCompactBar();
+}
+
+function setCollapsed(collapsed) {
+  state.collapsed = collapsed;
+  elements.app.classList.toggle('collapsed', collapsed);
+  bridge.setOverlayMode(collapsed ? 'collapsed' : 'expanded').catch(() => {});
+}
+
+function selectedSourceFromControl() {
+  return state.sources.find(
+    (source) => source.id === elements.sourceSelect.value
+  );
+}
+
+async function loadSources() {
+  if (!state.monitoring) {
+    state.selectedSource = null;
+    elements.sourceThumbnail.removeAttribute('src');
+    elements.previewWrap.classList.remove('has-thumbnail');
+    elements.captureLabel.textContent = 'No capture';
+    elements.monitorButton.disabled = true;
+    updateCompactBar();
+  }
+
+  elements.sourceSelect.disabled = true;
+  elements.sourceSelect.replaceChildren(
+    new Option('Loading available sources…', '')
+  );
+
+  try {
+    state.sources = await bridge.listCaptureSources();
+    const placeholder = new Option('Select a screen or window', '');
+    elements.sourceSelect.replaceChildren(placeholder);
+
+    for (const source of state.sources) {
+      const kind = source.id.startsWith('screen:') ? 'Screen' : 'Window';
+      elements.sourceSelect.append(
+        new Option(`${kind} · ${source.name}`, source.id)
+      );
+    }
+
+    elements.sourceSelect.disabled = state.sources.length === 0;
+    if (state.sources.length === 0) {
+      elements.sourceSelect.replaceChildren(
+        new Option('No capturable sources found', '')
+      );
+      setSummary(
+        'No screen or window sources are available. Check operating-system capture permissions.'
+      );
+    }
+  } catch (error) {
+    elements.sourceSelect.replaceChildren(
+      new Option('Could not load screen sources', '')
+    );
+    setSummary(error.message || 'Screen source discovery failed.');
+  }
+}
+
+async function startMonitoring() {
+  const source = selectedSourceFromControl();
+  if (!source) return;
+
+  elements.monitorButton.disabled = true;
+  setSummary('Requesting permission for the selected source…');
+
+  try {
+    await bridge.selectCaptureSource(source.id);
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: {
+        frameRate: { ideal: 6, max: 12 },
+      },
+      audio: false,
+    });
+
+    state.selectedSource = source;
+    state.stream = stream;
+    state.previousFingerprint = '';
+    state.stableScanCount = 0;
+    elements.previewVideo.srcObject = stream;
+    await elements.previewVideo.play();
+    elements.previewWrap.classList.add('has-video');
+    elements.captureLabel.textContent = 'Live · local';
+    setMonitoringUi(true);
+    setSummary(
+      'Observation is bound to the selected source. Deeper checks remain unresolved until providers are connected.',
+      'supported'
+    );
+
+    const [videoTrack] = stream.getVideoTracks();
+    videoTrack?.addEventListener('ended', stopMonitoring, { once: true });
+
+    await sampleFrame();
+  } catch (error) {
+    stopMonitoring();
+    setSummary(
+      error?.name === 'NotAllowedError'
+        ? 'Capture permission was not granted. Nothing is being observed.'
+        : error?.message || 'The selected source could not be captured.'
+    );
+  } finally {
+    elements.monitorButton.disabled = false;
+  }
+}
+
+function stopMonitoring() {
+  if (state.sampleTimer) {
+    window.clearTimeout(state.sampleTimer);
+    state.sampleTimer = null;
+  }
+
+  if (state.stream) {
+    for (const track of state.stream.getTracks()) track.stop();
+  }
+
+  state.stream = null;
+  state.previousFingerprint = '';
+  state.stableScanCount = 0;
+  elements.previewVideo.srcObject = null;
+  elements.previewWrap.classList.remove('has-video');
+  elements.captureLabel.textContent = state.selectedSource
+    ? 'Selected · not live'
+    : 'No capture';
+  setMonitoringUi(false);
+  elements.lastSample.textContent = '—';
+  elements.visualActivity.textContent = '—';
+  elements.poiOverlay.replaceChildren();
+  setSummary('Monitoring stopped. No screen source is being observed.');
+}
+
+function hexFromBuffer(buffer) {
+  return Array.from(new Uint8Array(buffer), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
+}
+
+async function summarizeFrame(video, canvas) {
+  const width = 160;
+  const sourceWidth = video.videoWidth || 160;
+  const sourceHeight = video.videoHeight || 90;
+  const height = Math.max(90, Math.round((width * sourceHeight) / sourceWidth));
+  canvas.width = width;
+  canvas.height = height;
+
+  const context = canvas.getContext('2d', {
+    alpha: false,
+    willReadFrequently: true,
+  });
+  context.drawImage(video, 0, 0, width, height);
+
+  const imageData = context.getImageData(0, 0, width, height);
+  const pixels = imageData.data;
+  const luminance = new Uint8Array(width * height);
+  let sum = 0;
+  let sumSquared = 0;
+  let edgeCount = 0;
+
+  for (let index = 0, pixel = 0; index < pixels.length; index += 4, pixel++) {
+    const luma = Math.round(
+      pixels[index] * 0.2126 +
+        pixels[index + 1] * 0.7152 +
+        pixels[index + 2] * 0.0722
+    );
+    luminance[pixel] = luma;
+    sum += luma;
+    sumSquared += luma * luma;
+
+    if (pixel % width !== 0 && Math.abs(luma - luminance[pixel - 1]) > 28) {
+      edgeCount++;
+    }
+  }
+
+  const count = luminance.length;
+  const mean = sum / count;
+  const variance = Math.max(0, sumSquared / count - mean * mean);
+  const hash = await crypto.subtle.digest('SHA-256', luminance);
+  const pointsOfInterest = poiDiscovery.discoverPointsOfInterest({
+    luminance,
+    width,
+    height,
+  });
+
+  return {
+    width: sourceWidth,
+    height: sourceHeight,
+    sampledAt: Date.now(),
+    fingerprint: hexFromBuffer(hash),
+    previousFingerprint: state.previousFingerprint,
+    lumaMean: Number(mean.toFixed(2)),
+    lumaVariance: Number(variance.toFixed(2)),
+    edgeDensity: Number((edgeCount / count).toFixed(4)),
+    pointsOfInterest,
+  };
+}
+
+function displayedBounds(bounds, sourceWidth, sourceHeight) {
+  const containerWidth = elements.previewWrap.clientWidth;
+  const containerHeight = elements.previewWrap.clientHeight;
+  const scale = Math.max(
+    containerWidth / sourceWidth,
+    containerHeight / sourceHeight
+  );
+  const renderedWidth = sourceWidth * scale;
+  const renderedHeight = sourceHeight * scale;
+  const offsetX = (containerWidth - renderedWidth) / 2;
+  const offsetY = (containerHeight - renderedHeight) / 2;
+
+  return {
+    left: offsetX + bounds.x * renderedWidth,
+    top: offsetY + bounds.y * renderedHeight,
+    width: bounds.width * renderedWidth,
+    height: bounds.height * renderedHeight,
+  };
+}
+
+function renderPointsOfInterest(points, sourceWidth, sourceHeight) {
+  elements.poiOverlay.replaceChildren();
+
+  for (const [index, point] of points.entries()) {
+    const box = document.createElement('div');
+    const bounds = displayedBounds(point.bounds, sourceWidth, sourceHeight);
+    box.className = 'poi-box';
+    box.style.left = `${bounds.left}px`;
+    box.style.top = `${bounds.top}px`;
+    box.style.width = `${bounds.width}px`;
+    box.style.height = `${bounds.height}px`;
+    box.title = `${point.label} · inferred from visible pixels`;
+
+    const label = document.createElement('span');
+    label.className = 'poi-box-label';
+    label.textContent = `POI ${index + 1} · ${point.label}`;
+    box.append(label);
+    elements.poiOverlay.append(box);
+  }
+
+  window.requestAnimationFrame(() => {
+    for (const box of elements.poiOverlay.children) {
+      box.classList.add('visible');
+    }
+  });
+}
+
+function scheduleNextScan(delay) {
+  if (!state.monitoring) return;
+  if (state.sampleTimer) window.clearTimeout(state.sampleTimer);
+  state.sampleTimer = window.setTimeout(() => {
+    state.sampleTimer = null;
+    sampleFrame();
+  }, delay);
+}
+
+function humanizeClaim(claim) {
+  const names = {
+    content_identity: 'Content scope',
+    integrity: 'Integrity & freshness',
+    provenance: 'Provenance',
+    source_identity: 'Source identity',
+    manipulation: 'Manipulation signals',
+    context: 'Context',
+    live_presence: 'Live presence',
+    intent_consent: 'Intent & action binding',
+  };
+  return names[claim] || claim.replaceAll('_', ' ');
+}
+
+function renderAssessment(result) {
+  elements.assuranceBadge.textContent = result.assuranceLevel || 'A0';
+  elements.claimList.replaceChildren();
+
+  for (const assessment of result.assessments) {
+    const row = document.createElement('div');
+    row.className = 'claim-row';
+
+    const name = document.createElement('span');
+    name.className = 'claim-name';
+    name.textContent = humanizeClaim(assessment.claim);
+    name.title = assessment.explanation || '';
+
+    const badge = document.createElement('span');
+    badge.className = `claim-result ${assessment.status}`;
+    badge.textContent = assessment.status.replaceAll('_', ' ');
+
+    row.append(name, badge);
+    elements.claimList.append(row);
+  }
+
+  setSummary(result.response.message, result.response.tone);
+}
+
+async function sampleFrame() {
+  if (!state.monitoring || state.sampling || !state.stream) return;
+  if (
+    elements.previewVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+  ) {
+    scheduleNextScan(500);
+    return;
+  }
+
+  state.sampling = true;
+  elements.previewWrap.classList.add('scanning');
+  try {
+    const frame = await summarizeFrame(
+      elements.previewVideo,
+      elements.analysisCanvas
+    );
+    const activity = frame.previousFingerprint
+      ? frame.previousFingerprint === frame.fingerprint
+        ? 'Stable'
+        : 'Detected'
+      : 'Baseline';
+    state.stableScanCount =
+      activity === 'Stable' ? state.stableScanCount + 1 : 0;
+
+    const result = await bridge.evaluateFrame({
+      intent: 'monitor',
+      source: state.selectedSource,
+      frame: {
+        width: frame.width,
+        height: frame.height,
+        sampledAt: frame.sampledAt,
+        fingerprint: frame.fingerprint,
+        previousFingerprint: frame.previousFingerprint,
+        lumaMean: frame.lumaMean,
+        lumaVariance: frame.lumaVariance,
+        edgeDensity: frame.edgeDensity,
+      },
+      pointsOfInterest: frame.pointsOfInterest,
+    });
+    if (!state.monitoring) return;
+
+    state.previousFingerprint = frame.fingerprint;
+    elements.lastSample.textContent = new Date(
+      frame.sampledAt
+    ).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    elements.visualActivity.textContent = activity;
+    renderPointsOfInterest(
+      result.pointsOfInterest || [],
+      frame.width,
+      frame.height
+    );
+    renderAssessment(result);
+  } catch (error) {
+    setSummary(error.message || 'This frame could not be evaluated.');
+  } finally {
+    state.sampling = false;
+    elements.previewWrap.classList.remove('scanning');
+    scheduleNextScan(
+      state.stableScanCount >= 2
+        ? STABLE_SCAN_DELAY_MS
+        : ACTIVE_SCAN_DELAY_MS
+    );
+  }
+}
+
+elements.sourceSelect.addEventListener('change', () => {
+  state.selectedSource = selectedSourceFromControl();
+  elements.monitorButton.disabled = !state.selectedSource;
+  if (state.selectedSource) {
+    elements.sourceThumbnail.src = state.selectedSource.thumbnail;
+    elements.previewWrap.classList.add('has-thumbnail');
+    elements.captureLabel.textContent = 'Selected · not live';
+    setSummary(
+      `Ready to observe “${state.selectedSource.name}”. Capture has not started.`
+    );
+  } else {
+    elements.sourceThumbnail.removeAttribute('src');
+    elements.previewWrap.classList.remove('has-thumbnail');
+    elements.captureLabel.textContent = 'No capture';
+  }
+  updateCompactBar();
+});
+
+elements.monitorButton.addEventListener('click', () => {
+  if (state.monitoring) stopMonitoring();
+  else startMonitoring();
+});
+
+elements.refreshSourcesButton.addEventListener('click', loadSources);
+elements.collapseButton.addEventListener('click', () => setCollapsed(true));
+elements.collapsedOrb.addEventListener('click', () => setCollapsed(false));
+elements.closeButton.addEventListener('click', () => bridge.close());
+
+window.addEventListener('beforeunload', stopMonitoring);
+
+loadSources();

@@ -1,0 +1,115 @@
+# Reality Lens
+
+Reality Lens is a Windows-first, always-on-top screen validation companion. It
+is an early Cluely-style interface for the layered content-validation
+architecture in this repository.
+
+## Current MVP
+
+- Frameless, draggable, always-on-top overlay
+- Expanded panel and collapsed floating orb
+- Explicit screen/window selection
+- Static source thumbnail before capture starts
+- User-triggered start and stop
+- Visible monitoring state and local preview
+- Overlay capture protection on supported Windows versions
+- Local frame fingerprint and visual telemetry
+- Periodic local discovery of visible points of interest with scoped preview boxes
+- Layer 6A lighting-and-shadow consistency provider contract and evidence pipeline
+- One implementation module per validation layer
+- Claim-based results that preserve unresolved and not-applicable states
+- No raw-frame retention
+- Sandboxed renderer, context isolation, restrictive CSP, and narrow IPC bridge
+
+The MVP does **not** yet claim to detect deepfakes. Provenance, OCR, contextual
+corroboration, source identity, and trained forensic vision models are
+deliberately reported as unresolved until those systems are connected. Layer 6A
+defines and validates lighting-model results, but no trained lighting model is
+bundled yet.
+
+## Layer 6A: Lighting and Shadow Consistency
+
+Layer 6A is an independently testable provider inside Layer 6. It is designed
+for a local ML model that compares illumination direction, shadows, color
+temperature, highlights, and reflections within a Layer 1 point of interest and
+its surrounding context.
+
+The model produces scoped findings rather than a real/fake verdict:
+
+- `anomaly_detected` becomes probabilistic manipulation evidence.
+- `no_anomaly_detected` means the tested signal was not found; it does not prove
+  natural origin.
+- `insufficient` is used when there is not enough usable lighting information.
+- `out_of_scope` is used for unsupported content.
+
+Every result must bind to the current frame fingerprint. Layer 2 attaches the
+authoritative observation ID, Layer 6A validates both bindings, and Layer 10
+combines the resulting evidence with other providers. Raw pixels are intended
+to remain inside a local renderer worker; only sanitized findings, metrics, and
+model metadata enter the validation pipeline.
+
+The provider contract and evidence routing are implemented. Connecting and
+evaluating a trained lighting model remains future work.
+
+## Run locally
+
+Requirements:
+
+- Windows 10 version 2004 or later is recommended
+- Node.js 22 or later
+
+Install and launch:
+
+```powershell
+npm.cmd install
+npm.cmd start
+```
+
+On Windows, you can also double-click `start-reality-lens.cmd` from the project
+folder. The launcher automatically changes to the correct directory.
+
+Then:
+
+1. Select a screen or application window.
+2. Press **Start monitoring**.
+3. Grant operating-system capture permission if prompted.
+4. Collapse the panel into the floating orb when desired.
+5. Reopen the orb or press **Stop monitoring** to end capture.
+
+## Test
+
+```powershell
+npm.cmd test
+```
+
+## Privacy model
+
+- Capture does not begin automatically.
+- The selected source is always shown in the panel.
+- The monitoring state is visible in both expanded and collapsed modes.
+- Frame pixels remain inside the sandboxed renderer in this MVP.
+- Only a downsampled fingerprint, aggregate visual measurements, scoped POI
+  metadata, and sanitized model findings cross into the main process.
+- Raw frames are not written to disk or retained by the validation pipeline.
+- The window asks Windows to exclude the overlay itself from screen capture.
+
+## Project map
+
+- [`desktop/`](desktop/) — Electron overlay and local capture interface
+- [`src/contracts/`](src/contracts/) — versioned evidence contracts
+- [`src/layers/`](src/layers/) — one module per validation layer
+- [`src/orchestration/`](src/orchestration/) — validation-session coordinator
+- [`tests/`](tests/) — contract and orchestration tests
+- [`LAYERED_VALIDATION_MODEL.md`](LAYERED_VALIDATION_MODEL.md) — full architecture
+
+## Next integrations
+
+The intended order is:
+
+1. OCR and DOM-aware browser adapter
+2. C2PA provenance validation
+3. URL, publisher, and source-identity checks
+4. Contextual corroboration and reverse matching
+5. Connect and evaluate the Layer 6A lighting model, followed by other
+   image/audio/video forensic models
+6. Meeting and enterprise policy integrations

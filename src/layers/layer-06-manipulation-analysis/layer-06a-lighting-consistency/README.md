@@ -1,0 +1,48 @@
+# Layer 6A: Lighting and Shadow Consistency
+
+Layer 6A is a specialized probabilistic evidence provider inside Layer 6. It
+tests whether illumination, shadows, color temperature, and reflections are
+internally consistent within a frame or Layer 1 point of interest.
+
+It does not determine whether an image is universally real or fake. A detected
+anomaly can have benign explanations, and a negative result means only that the
+configured model did not detect the tested signal.
+
+## Runtime boundary
+
+Raw pixels should remain in a local renderer worker. The worker returns a
+structured `LightingModelResult` bound to the frame fingerprint. Layer 2 adds
+the authoritative observation ID created by Layer 1, and this provider validates
+both bindings before creating an `EvidenceRecord`.
+
+```text
+Layer 1 observation or POI
+→ Layer 2 normalized image and context margin
+→ local lighting model worker
+→ structured LightingModelResult
+→ Layer 6A scoped manipulation evidence
+→ Layer 10 evidence fusion
+```
+
+## Model-result states
+
+- `anomaly_detected` → `probabilistic_positive`
+- `no_anomaly_detected` → `probabilistic_negative`
+- `insufficient` → `insufficient`
+- `out_of_scope` → `out_of_scope`
+
+The worker result must include:
+
+- `frameFingerprint`
+- `sampledAt`
+- `status`
+- `confidence` when applicable
+- `testedScope`
+- model name and version
+- optional normalized finding boxes and lighting metrics
+- limitations
+
+Layer 2 adds `observationId`; model workers must not invent or independently
+trust that identifier.
+
+The provider deliberately returns `insufficient` until a model is connected.

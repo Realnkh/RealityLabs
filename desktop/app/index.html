@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reality Lens</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main
+      id="app"
+      class="shell collapsed"
+      aria-label="Reality Lens screen companion"
+    >
+      <section class="collapsed-orb" aria-label="Reality Lens compact bar">
+        <div class="compact-drag">
+          <span class="compact-mark" aria-hidden="true">
+            <span></span>
+          </span>
+          <span class="compact-copy">
+            <strong>Reality Lens</strong>
+            <small id="barStatusText">Ready · capture is off</small>
+          </span>
+          <span class="compact-separator" aria-hidden="true"></span>
+          <span class="compact-privacy">
+            <span id="orbState" class="orb-state idle" aria-hidden="true"></span>
+            <span id="barPrivacyText">Screen idle</span>
+          </span>
+        </div>
+        <button
+          id="collapsedOrb"
+          class="compact-open-button"
+          type="button"
+          aria-label="Open Reality Lens"
+          title="Open details"
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m7 5 5 5-5 5" />
+          </svg>
+        </button>
+      </section>
+
+      <section class="panel">
+        <header class="titlebar">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+              <span></span>
+            </span>
+            <span class="brand-copy">
+              <strong>Reality Lens</strong>
+              <small>Screen validation companion</small>
+            </span>
+          </div>
+
+          <div class="window-actions">
+            <button
+              id="collapseButton"
+              class="icon-button"
+              type="button"
+              aria-label="Collapse overlay"
+              title="Collapse"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M5 10h10" />
+              </svg>
+            </button>
+            <button
+              id="closeButton"
+              class="icon-button close-button"
+              type="button"
+              aria-label="Close Reality Lens"
+              title="Close"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="m6 6 8 8M14 6l-8 8" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="content">
+          <section class="monitor-card" aria-labelledby="monitorHeading">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">Live observation</p>
+                <h1 id="monitorHeading">Choose what Lens can see</h1>
+              </div>
+              <span id="monitorBadge" class="status-pill idle">
+                <span></span>
+                Off
+              </span>
+            </div>
+
+            <p class="helper">
+              Capture starts only after you select a source and press Start.
+              Raw frames stay in this window.
+            </p>
+
+            <div class="source-row">
+              <label for="sourceSelect">Screen or window</label>
+              <button
+                id="refreshSourcesButton"
+                class="text-button"
+                type="button"
+              >
+                Refresh
+              </button>
+            </div>
+
+            <select id="sourceSelect" disabled>
+              <option value="">Loading available sources…</option>
+            </select>
+
+            <div class="preview-wrap">
+              <img
+                id="sourceThumbnail"
+                class="source-thumbnail"
+                alt="Selected capture source preview"
+              />
+              <video id="previewVideo" muted autoplay playsinline></video>
+              <div
+                id="poiOverlay"
+                class="poi-overlay"
+                aria-label="Discovered content regions"
+              ></div>
+              <div id="previewEmpty" class="preview-empty">
+                <span class="preview-icon" aria-hidden="true">
+                  <svg viewBox="0 0 28 28">
+                    <rect x="4" y="5" width="20" height="15" rx="3" />
+                    <path d="M10 24h8M14 20v4" />
+                  </svg>
+                </span>
+                <strong>No screen selected</strong>
+                <span>Your preview appears here</span>
+              </div>
+              <div id="scanLine" class="scan-line" aria-hidden="true"></div>
+              <span id="captureLabel" class="capture-label">No capture</span>
+            </div>
+
+            <canvas id="analysisCanvas" hidden></canvas>
+
+            <button id="monitorButton" class="primary-button" type="button" disabled>
+              <span class="button-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20">
+                  <path d="m7 5 8 5-8 5V5Z" />
+                </svg>
+              </span>
+              <span id="monitorButtonLabel">Start monitoring</span>
+            </button>
+          </section>
+
+          <section class="assessment-card" aria-labelledby="assessmentHeading">
+            <div class="section-heading compact">
+              <div>
+                <p class="eyebrow">Evidence, not a guess</p>
+                <h2 id="assessmentHeading">Current assessment</h2>
+              </div>
+              <span id="assuranceBadge" class="assurance-badge">A0</span>
+            </div>
+
+            <div id="assessmentSummary" class="summary-box">
+              <span class="summary-icon" aria-hidden="true">i</span>
+              <p>Select a source to establish an observation boundary.</p>
+            </div>
+
+            <div id="claimList" class="claim-list" aria-live="polite">
+              <div class="claim-row">
+                <span class="claim-name">Content scope</span>
+                <span class="claim-result waiting">Waiting</span>
+              </div>
+              <div class="claim-row">
+                <span class="claim-name">Provenance</span>
+                <span class="claim-result waiting">Waiting</span>
+              </div>
+              <div class="claim-row">
+                <span class="claim-name">Manipulation</span>
+                <span class="claim-result waiting">Waiting</span>
+              </div>
+              <div class="claim-row">
+                <span class="claim-name">Context</span>
+                <span class="claim-result waiting">Waiting</span>
+              </div>
+            </div>
+
+            <div class="telemetry">
+              <div>
+                <span>Last sample</span>
+                <strong id="lastSample">—</strong>
+              </div>
+              <div>
+                <span>Visual activity</span>
+                <strong id="visualActivity">—</strong>
+              </div>
+              <div>
+                <span>Processing</span>
+                <strong>On device</strong>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <footer>
+          <span class="privacy-dot" aria-hidden="true"></span>
+          No raw frames are retained
+          <span aria-hidden="true">·</span>
+          MVP 0.1
+        </footer>
+      </section>
+    </main>
+
+    <script src="./poi-discovery.js"></script>
+    <script src="./renderer.js"></script>
+  </body>
+</html>
