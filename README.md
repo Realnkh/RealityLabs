@@ -16,14 +16,18 @@ architecture in this repository.
 - Local frame fingerprint and visual telemetry
 - Periodic local discovery of visible points of interest with scoped preview boxes
 - Layer 6A lighting-and-shadow consistency provider contract and evidence pipeline
+- Layer 5 claimed-source parsing of capture labels with a confusable-brand
+  lookalike heuristic
 - One implementation module per validation layer
 - Claim-based results that preserve unresolved and not-applicable states
 - No raw-frame retention
 - Sandboxed renderer, context isolation, restrictive CSP, and narrow IPC bridge
 
 The MVP does **not** yet claim to detect deepfakes. Provenance, OCR, contextual
-corroboration, source identity, and trained forensic vision models are
-deliberately reported as unresolved until those systems are connected. Layer 6A
+corroboration, verified source identity, and trained forensic vision models are
+deliberately reported as unresolved until those systems are connected. Layer 5
+parses claimed source labels locally, but identity remains claimed-only until
+platform adapters are connected. Layer 6A
 defines and validates lighting-model results, but no trained lighting model is
 bundled yet.
 
@@ -50,6 +54,12 @@ model metadata enter the validation pipeline.
 
 The provider contract and evidence routing are implemented. Connecting and
 evaluating a trained lighting model remains future work.
+
+Dataset tooling for that future model lives in
+[`datasets/lighting-people/`](datasets/lighting-people/). It builds a labelled
+manifest of subjects photographed under known illumination directions from a
+research dataset you obtain and license yourself; no images are stored in this
+repository.
 
 ## Run locally
 
@@ -99,6 +109,8 @@ npm.cmd test
 - [`src/contracts/`](src/contracts/) — versioned evidence contracts
 - [`src/layers/`](src/layers/) — one module per validation layer
 - [`src/orchestration/`](src/orchestration/) — validation-session coordinator
+- [`datasets/lighting-people/`](datasets/lighting-people/) — Layer 6A lighting
+  dataset ingestion tooling and manifest schema
 - [`tests/`](tests/) — contract and orchestration tests
 - [`LAYERED_VALIDATION_MODEL.md`](LAYERED_VALIDATION_MODEL.md) — full architecture
 

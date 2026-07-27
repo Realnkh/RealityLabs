@@ -6,3 +6,6 @@ coverage/
 .DS_Store
 Thumbs.db
 
+datasets/*/images/
+datasets/**/manifest.json
+
