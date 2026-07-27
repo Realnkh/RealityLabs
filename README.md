@@ -16,6 +16,7 @@ architecture in this repository.
 - Local frame fingerprint and visual telemetry
 - Periodic local discovery of visible points of interest with scoped preview boxes
 - Layer 6A lighting-and-shadow consistency provider contract and evidence pipeline
+- Layer 6B facial-mapping consistency provider contract and evidence pipeline
 - Layer 5 claimed-source parsing of capture labels with a confusable-brand
   lookalike heuristic
 - One implementation module per validation layer
@@ -27,9 +28,8 @@ The MVP does **not** yet claim to detect deepfakes. Provenance, OCR, contextual
 corroboration, verified source identity, and trained forensic vision models are
 deliberately reported as unresolved until those systems are connected. Layer 5
 parses claimed source labels locally, but identity remains claimed-only until
-platform adapters are connected. Layer 6A
-defines and validates lighting-model results, but no trained lighting model is
-bundled yet.
+platform adapters are connected. Layers 6A and 6B define and validate model
+results, but trained lighting and facial landmark models are not bundled yet.
 
 ## Layer 6A: Lighting and Shadow Consistency
 
@@ -60,6 +60,25 @@ Dataset tooling for that future model lives in
 manifest of subjects photographed under known illumination directions from a
 research dataset you obtain and license yourself; no images are stored in this
 repository.
+
+## Layer 6B: Facial Mapping Consistency
+
+Layer 6B is a separate provider inside Layer 6 for checking the temporal
+consistency of facial landmarks, contours, proportions, pose-compensated
+geometry, and face tracks. Its result is bound to the current observation and
+frame fingerprint and expires after a short observation window.
+
+This signal is inherently ambiguous. Normal expression, pose, occlusion, blur,
+compression, and tracker failure can look anomalous, while sophisticated
+synthetic media can remain geometrically consistent. An anomaly is therefore
+probabilistic evidence, not a deepfake verdict; a clean result does not prove
+authenticity, identity, or liveness.
+
+The pipeline accepts only sanitized face summaries and aggregate metrics. Raw
+landmark coordinates are removed during normalization, and the layer does not
+perform facial recognition or retain reusable biometric templates. The provider
+contract, binding checks, evidence routing, and tests are implemented.
+Connecting a local detector and temporal landmark model remains future work.
 
 ## Run locally
 
@@ -122,6 +141,6 @@ The intended order is:
 2. C2PA provenance validation
 3. URL, publisher, and source-identity checks
 4. Contextual corroboration and reverse matching
-5. Connect and evaluate the Layer 6A lighting model, followed by other
-   image/audio/video forensic models
+5. Connect and evaluate the Layer 6A lighting model and Layer 6B local facial
+   detector/temporal landmark tracker
 6. Meeting and enterprise policy integrations

@@ -327,6 +327,31 @@ evidence and normalized finding regions. It must report `insufficient` when the
 scene does not expose enough usable lighting information, and a negative result
 means only that the tested inconsistency was not detected.
 
+#### Layer 6B — Facial Mapping Consistency
+
+Runs a local face detector and temporal landmark tracker over a fingerprint-bound
+observation window. It checks whether facial topology, contours, proportions,
+pose-compensated geometry, occlusion behavior, and track continuity remain
+internally plausible across frames.
+
+This layer operates under ambiguity. Expression, head pose, occlusion, motion
+blur, compression, accessibility devices, and tracking failure can all create
+apparent inconsistencies. Conversely, high-quality synthetic media can preserve
+consistent geometry. Therefore:
+
+- an anomaly is only `probabilistic_positive` manipulation evidence;
+- no anomaly is only `probabilistic_negative` evidence for the tested signal;
+- weak visibility, short tracks, or unstable detection must return
+  `insufficient`;
+- a result from another frame or an expired observation window is rejected;
+- consistency must never be promoted into proof of authenticity, identity, or
+  liveness.
+
+Layer 6B is not face recognition. Raw landmark coordinates, face crops, and
+reusable biometric templates stay within the local analysis boundary and are
+discarded. Only bounded regions, aggregate consistency metrics, sanitized
+findings, and model metadata enter the evidence pipeline.
+
 Image and video:
 
 - Spatial and frequency anomalies

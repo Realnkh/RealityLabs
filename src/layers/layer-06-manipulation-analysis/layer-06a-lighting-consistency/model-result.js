@@ -8,6 +8,7 @@ const LIGHTING_ANALYSIS_STATUS = Object.freeze({
 const VALID_STATUSES = new Set(Object.values(LIGHTING_ANALYSIS_STATUS));
 
 function boundedNumber(value, minimum, maximum) {
+  if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
   if (!Number.isFinite(number)) return null;
   return Math.max(minimum, Math.min(maximum, number));
@@ -65,6 +66,16 @@ function normalizeMetrics(metrics = {}) {
     ),
     reflectionConsistency: boundedNumber(
       metrics.reflectionConsistency,
+      0,
+      1
+    ),
+    modelAnomalyProbability: boundedNumber(
+      metrics.modelAnomalyProbability,
+      0,
+      1
+    ),
+    evidenceSufficiency: boundedNumber(
+      metrics.evidenceSufficiency,
       0,
       1
     ),

@@ -7,6 +7,9 @@ Submodules may include:
 
 - **Layer 6A: Lighting and Shadow Consistency** — compares illumination,
   shadows, color temperature, and reflections within a scoped image or POI
+- **Layer 6B: Facial Mapping Consistency** — evaluates fingerprint-bound facial
+  landmark topology, contour continuity, and temporal geometry without retaining
+  raw landmarks or performing identity recognition
 - Image and video forensics
 - Audio and speaker forensics
 - Document and web-structure analysis

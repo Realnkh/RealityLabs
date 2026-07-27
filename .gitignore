@@ -3,9 +3,15 @@ dist/
 out/
 coverage/
 *.log
+.venv/
+__pycache__/
+*.pyc
+*.pt
+*.onnx
+runs/
+artifacts/
 .DS_Store
 Thumbs.db
 
 datasets/*/images/
 datasets/**/manifest.json
-

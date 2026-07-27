@@ -4,6 +4,11 @@ const assert = require('node:assert/strict');
 const lightingConsistency = require(
   '../../src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency'
 );
+const {
+  normalizeLightingModelResult,
+} = require(
+  '../../src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/model-result'
+);
 const layer06 = require(
   '../../src/layers/layer-06-manipulation-analysis'
 );
@@ -27,6 +32,22 @@ test('returns insufficient evidence until a lighting model is connected', async 
   assert.equal(evidence.result, 'lighting_model_not_connected');
   assert.equal(evidence.evidenceClass, 'insufficient');
   assert.equal(evidence.confidence, null);
+});
+
+test('preserves null confidence for an abstaining model result', () => {
+  const result = normalizeLightingModelResult({
+    status: 'insufficient',
+    confidence: null,
+    frameFingerprint: 'a'.repeat(64),
+    metrics: {
+      modelAnomalyProbability: 0.72,
+      evidenceSufficiency: 0.2,
+    },
+  });
+
+  assert.equal(result.confidence, null);
+  assert.equal(result.metrics.modelAnomalyProbability, 0.72);
+  assert.equal(result.metrics.evidenceSufficiency, 0.2);
 });
 
 test('maps a bound lighting anomaly to probabilistic evidence', async () => {
@@ -89,7 +110,7 @@ test('rejects a lighting result bound to another frame', async () => {
   assert.equal(evidence.confidence, null);
 });
 
-test('Layer 6 preserves telemetry and 6A as separate evidence records', async () => {
+test('Layer 6 preserves telemetry, 6A, and 6B as separate evidence records', async () => {
   const evidence = await layer06.evaluate({
     observation: observation(),
     normalized: {
@@ -99,9 +120,13 @@ test('Layer 6 preserves telemetry and 6A as separate evidence records', async ()
     },
   });
 
-  assert.equal(evidence.length, 2);
+  assert.equal(evidence.length, 3);
   assert.deepEqual(
     evidence.map((record) => record.method),
-    ['local_visual_telemetry', 'lighting_consistency_model']
+    [
+      'local_visual_telemetry',
+      'lighting_consistency_model',
+      'facial_mapping_consistency_model',
+    ]
   );
 });
