@@ -22,16 +22,22 @@ Keep extracted images outside version control. `datasets/*/images/` and
 
 ## Candidate sources
 
-| Dataset | Real people | Lighting variation | Obtainable | Notes |
-| --- | --- | --- | --- | --- |
-| [Extended Yale Face Database B](https://libguides.princeton.edu/facedatabases) | 28 subjects | 64 directional sources + ambient, 9 poses | Yes — research-use terms, direct download | Best ground truth: azimuth and elevation are encoded per file. Small, greyscale, lab-controlled. |
-| [MIT Multi-Illumination in the Wild](https://projects.csail.mit.edu/illumination) | Real indoor scenes, people incidental | 25 light directions per scene, HDR | Yes — [MIT-licensed SDK](https://github.com/lmurmann/multi_illumination) | Freest terms of the four. Scene-level rather than person-level. |
-| CMU Multi-PIE | 337 subjects | 19 illuminations × 15 poses | No — royalty-bearing license requiring an institutional agreement | Largest and best-suited, but not freely obtainable. |
-| [DPR (Deep Portrait Relighting)](https://github.com/zhhoper/DPR) | 27,627 subjects, 5 lightings each | Synthetically relit real portraits | Not as a prebuilt download — the project page 404s | Only remaining path is running the [renderer pipeline](https://github.com/zhhoper/RI_render_DPR) yourself over source portraits. Code is marked research-use-only with no license file. |
+Availability was probed on 2026-07-27. Link rot is severe in this corner of
+research data; re-check before relying on the table.
 
-**Recommendation:** start with Extended Yale B for directional ground truth, and
-add Multi-Illumination for realistic scene context. That pairing gives both
-precise per-image light direction and in-the-wild backgrounds.
+| Dataset | Real people | Lighting variation | Official hosting | Notes |
+| --- | --- | --- | --- | --- |
+| Extended Yale Face Database B | 28–38 real subjects | 64 directional sources + ambient | **Dead.** Every `vision.ucsd.edu/extyaleb/*` path returns 404, and the [UCSD dataset page](https://vision.ucsd.edu/datasets/extended-yale-face-database-b-b) links to a `datarepo.eng.ucsd.edu` path that also 404s | Still the best ground truth if obtained: azimuth and elevation are encoded per filename. Survives only via third-party mirrors ([Academic Torrents](https://academictorrents.com/details/06e479f338b56fa5948c40287b66f68236a14612), Kaggle, and a 32×32 downsampled [ZJU mirror](http://www.cad.zju.edu.cn/home/dengcai/Data/FaceData.html)). |
+| [MIT Multi-Illumination in the Wild](https://projects.csail.mit.edu/illumination) | Real scenes; people incidental, not the subject | 25 light directions per scene, HDR | **Live** (HTTP 200), [MIT-licensed SDK](https://github.com/lmurmann/multi_illumination) | Only source verified working today, and the freest terms. But scene-level, so it does not satisfy a people-centric corpus on its own. |
+| CMU Multi-PIE | 337 subjects | 19 illuminations × 15 poses | Royalty-bearing license, institutional agreement | Largest and best-suited; not freely obtainable. |
+| [DPR (Deep Portrait Relighting)](https://github.com/zhhoper/DPR) | 27,627 subjects, 5 lightings each | Real portraits, synthetically relit | **No prebuilt download** — project page 404s | Only path left is running the [renderer pipeline](https://github.com/zhhoper/RI_render_DPR) over your own source portraits. Relit images are partly synthetic. Code is research-use-only with no license file. |
+
+**State of things:** no canonical source for real photographs of people under
+controlled, labelled illumination is currently downloadable. Yale B is the right
+dataset and its official hosting has rotted; mirrors exist but each carries its
+own terms and integrity risk, so verify checksums and read the mirror's terms
+before use. Multi-Illumination is the fallback when scene-level lighting is
+acceptable.
 
 ## Supported layouts
 
