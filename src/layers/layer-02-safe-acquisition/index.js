@@ -24,6 +24,12 @@ async function evaluate({ request, observation }) {
             observationId: observation.observationId,
           }
         : null,
+      facialMappingAnalysis: request.facialMappingAnalysis
+        ? {
+            ...request.facialMappingAnalysis,
+            observationId: observation.observationId,
+          }
+        : null,
       rawFrameTransferredToMainProcess: false,
       rawFrameRetained: false,
     },

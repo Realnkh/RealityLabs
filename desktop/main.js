@@ -15,6 +15,9 @@ const { runValidationSession } = require('../src/orchestration/validation-sessio
 const {
   normalizeLightingModelResult,
 } = require('../src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/model-result');
+const {
+  normalizeFacialMappingModelResult,
+} = require('../src/layers/layer-06-manipulation-analysis/layer-06b-facial-mapping-consistency/model-result');
 
 const EXPANDED_SIZE = Object.freeze({ width: 500, height: 720 });
 const COLLAPSED_SIZE = Object.freeze({ width: 500, height: 86 });
@@ -174,6 +177,9 @@ function registerIpcHandlers() {
       pointsOfInterest,
       lightingConsistencyAnalysis: normalizeLightingModelResult(
         payload.lightingConsistencyAnalysis
+      ),
+      facialMappingAnalysis: normalizeFacialMappingModelResult(
+        payload.facialMappingAnalysis
       ),
     };
 

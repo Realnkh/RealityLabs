@@ -45,7 +45,7 @@ test('binds a local observation without overstating deeper claims', async () => 
   const manipulation = result.assessments.find(
     (assessment) => assessment.claim === 'manipulation'
   );
-  assert.equal(manipulation.evidenceIds.length, 2);
+  assert.equal(manipulation.evidenceIds.length, 3);
   assert.equal(result.response.action, 'continue_with_caution');
   assert.equal(result.response.receipt.rawFramesRetained, false);
 });
@@ -130,4 +130,41 @@ test('routes a fingerprint-bound lighting result through Layer 6A', async () => 
   );
 
   assert.equal(manipulation.status, 'suspicious');
+});
+
+test('routes a fresh fingerprint-bound facial mapping result through Layer 6B', async () => {
+  const frameFingerprint = 'a'.repeat(64);
+  const sampledAt = Date.now();
+  const result = await runValidationSession(
+    request({
+      frame: {
+        ...request().frame,
+        fingerprint: frameFingerprint,
+        sampledAt,
+      },
+      facialMappingAnalysis: {
+        status: 'anomaly_detected',
+        frameFingerprint,
+        sampledAt,
+        confidence: 0.83,
+        testedScope: 'Primary face track in POI 1',
+        model: { name: 'test-face-map-model', version: '0.1.0' },
+        findings: [],
+        faces: [],
+        temporalWindow: { frameCount: 12, durationMs: 800 },
+        metrics: {
+          landmarkTopologyConsistency: 0.25,
+          temporalGeometryConsistency: 0.29,
+          modelAnomalyProbability: 0.83,
+          evidenceSufficiency: 0.88,
+        },
+      },
+    })
+  );
+  const manipulation = result.assessments.find(
+    (assessment) => assessment.claim === 'manipulation'
+  );
+
+  assert.equal(manipulation.status, 'suspicious');
+  assert.equal(manipulation.evidenceIds.length, 3);
 });

@@ -1,5 +1,8 @@
 const { CLAIMS, createEvidence } = require('../../contracts');
 const lightingConsistency = require('./layer-06a-lighting-consistency');
+const facialMappingConsistency = require(
+  './layer-06b-facial-mapping-consistency'
+);
 
 async function evaluate(context) {
   const { observation, normalized } = context;
@@ -24,7 +27,8 @@ async function evaluate(context) {
   });
 
   const lightingEvidence = await lightingConsistency.evaluate(context);
-  return [telemetryEvidence, lightingEvidence];
+  const facialMappingEvidence = await facialMappingConsistency.evaluate(context);
+  return [telemetryEvidence, lightingEvidence, facialMappingEvidence];
 }
 
 module.exports = { evaluate };

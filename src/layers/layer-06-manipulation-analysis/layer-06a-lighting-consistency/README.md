@@ -46,3 +46,21 @@ Layer 2 adds `observationId`; model workers must not invent or independently
 trust that identifier.
 
 The provider deliberately returns `insufficient` until a model is connected.
+
+## Model-development framework
+
+The self-supervised training and deployment scaffold lives inside this folder:
+
+```text
+layer-06a-lighting-consistency/
+├── training/              Dataset, transformations, model, training and export
+├── runtime/               Model-output post-processing
+├── MODEL_DEVELOPMENT.md   Exact data, training, evaluation and integration steps
+├── model-result.js        Runtime result validation
+└── index.js               Layer 6A evidence provider
+```
+
+Start with [`MODEL_DEVELOPMENT.md`](MODEL_DEVELOPMENT.md). The framework learns
+from authentic images while generating global-consistent, local-inconsistent,
+and insufficient views automatically. A separately reviewed real-world test set
+is still required before the output can drive user warnings.
