@@ -27,17 +27,52 @@ research data; re-check before relying on the table.
 
 | Dataset | Real people | Lighting variation | Official hosting | Notes |
 | --- | --- | --- | --- | --- |
-| Extended Yale Face Database B | 28–38 real subjects | 64 directional sources + ambient | **Dead.** Every `vision.ucsd.edu/extyaleb/*` path returns 404, and the [UCSD dataset page](https://vision.ucsd.edu/datasets/extended-yale-face-database-b-b) links to a `datarepo.eng.ucsd.edu` path that also 404s | Still the best ground truth if obtained: azimuth and elevation are encoded per filename. Survives only via third-party mirrors ([Academic Torrents](https://academictorrents.com/details/06e479f338b56fa5948c40287b66f68236a14612), Kaggle, and a 32×32 downsampled [ZJU mirror](http://www.cad.zju.edu.cn/home/dengcai/Data/FaceData.html)). |
-| [MIT Multi-Illumination in the Wild](https://projects.csail.mit.edu/illumination) | Real scenes; people incidental, not the subject | 25 light directions per scene, HDR | **Live** (HTTP 200), [MIT-licensed SDK](https://github.com/lmurmann/multi_illumination) | Only source verified working today, and the freest terms. But scene-level, so it does not satisfy a people-centric corpus on its own. |
+| Extended Yale Face Database B | **28 real subjects** (obtained) | 64 directional sources + ambient, 9 poses | Official hosting **dead** — every `vision.ucsd.edu/extyaleb/*` path 404s, including the one [UCSD's dataset page](https://vision.ucsd.edu/datasets/extended-yale-face-database-b-b) links to. Obtained instead via [Academic Torrents](https://academictorrents.com/details/06e479f338b56fa5948c40287b66f68236a14612) (16 seeders, all pieces SHA-1 verified against infohash `06e479f3…`) | **In use.** Azimuth and elevation are encoded per filename. See "Obtained corpus" below. Note the torrent's own HTTP webseed points at the dead UCSD URL, so a client that relies on webseeds alone will stall at 0%. |
+| [MIT Multi-Illumination in the Wild](https://projects.csail.mit.edu/illumination) | **No.** Verified: 1015 unoccupied rooms | 25 light directions per scene, HDR | **Live** (HTTP 200), [MIT-licensed SDK](https://github.com/lmurmann/multi_illumination) | Freest terms and verified working, but contains no human subjects at all — the SDK's `scenes.json` lists only room types (lab, kitchen, living, basement, bedroom, bathroom, office, dining, lobby). Useful for scene-lighting priors and for exercising this pipeline; it cannot serve a people corpus. |
 | CMU Multi-PIE | 337 subjects | 19 illuminations × 15 poses | Royalty-bearing license, institutional agreement | Largest and best-suited; not freely obtainable. |
 | [DPR (Deep Portrait Relighting)](https://github.com/zhhoper/DPR) | 27,627 subjects, 5 lightings each | Real portraits, synthetically relit | **No prebuilt download** — project page 404s | Only path left is running the [renderer pipeline](https://github.com/zhhoper/RI_render_DPR) over your own source portraits. Relit images are partly synthetic. Code is research-use-only with no license file. |
 
-**State of things:** no canonical source for real photographs of people under
-controlled, labelled illumination is currently downloadable. Yale B is the right
-dataset and its official hosting has rotted; mirrors exist but each carries its
-own terms and integrity risk, so verify checksums and read the mirror's terms
-before use. Multi-Illumination is the fallback when scene-level lighting is
-acceptable.
+## Obtained corpus
+
+Extended Yale B is present locally under `images/yale-b/` (gitignored; 4.69 GB
+uncompressed) and fully indexed. Measured, not assumed:
+
+| Property | Value |
+| --- | --- |
+| Images parsed | 16380, **0 skipped** |
+| Directional / ambient | 16128 / 252 (= 28 subjects × 9 poses × 64 + one ambient per subject-pose) |
+| Subjects | 28 — `yaleB11`…`yaleB39`, with `yaleB14` absent from the distribution |
+| Conditions per subject | exactly 65, for all 28 |
+| Azimuth | −130° … +130°, 29 distinct values |
+| Elevation | −40° … +90°, 12 distinct values |
+| Malformed / NaN angles | 0 |
+| sha256 uniqueness | 16380 distinct hashes, no duplicate images |
+
+### Two traps in this corpus
+
+**`yaleB16` has no `P00`.** Its poses run `P01`…`P09`. Selecting frontal images
+with `pose === 'P00'` therefore drops that subject silently — 1 of 28. Filter on
+the parsed `lighting` angles, or treat both `P00` and `yaleB16`'s `P09` as
+frontal. A test pins this.
+
+**`.info` sidecars.** Each subject-pose ships a `yaleBNN_PNN.info` file. The
+adapter returns `null` for them so they never enter the corpus.
+
+### Reproducing the index
+
+```bash
+node datasets/lighting-people/build-manifest.js \
+  --root ./datasets/lighting-people/images/yale-b \
+  --license "Extended Yale Face Database B - research use" \
+  --source-url "https://academictorrents.com/details/06e479f338b56fa5948c40287b66f68236a14612"
+```
+
+Hashing 4.69 GB takes a few minutes; add `--no-hash` for a fast structural check.
+
+**Still missing for a people corpus:** nothing, for lighting-direction ground
+truth. Yale B is greyscale, lab-controlled, and 2001-era, so it teaches
+illumination geometry rather than in-the-wild appearance. Multi-Illumination
+remains the option for realistic scene context, and it contains no people.
 
 ## Supported layouts
 
@@ -47,8 +82,10 @@ acceptable.
 - `extended-yale-b` — `yaleB01/yaleB01_P00A+035E+40.pgm`, and
   `yaleB01_P00_Ambient.pgm`. Azimuth and elevation are parsed into
   `lighting.azimuthDeg` / `lighting.elevationDeg`.
-- `mit-multi-illumination` — `<scene>/dir_<0-24>_mip<0-5>.jpg`. The light index
-  is recorded; absolute angles are not published per index.
+- `mit-multi-illumination` — `<scene>/dir_<0-24>_mip<N>.jpg`, verified against
+  the SDK's own fixtures (`mip6` and `mip7` both occur). The light index is
+  recorded; absolute angles are not published per index. Probes under
+  `<scene>/probes/`, `thumb.jpg`, and `materials_mip*.png` are skipped.
 - `subject-condition-folders` — generic
   `<subject>/<lighting-condition>/<image>`. Condition names `front`, `left`,
   `right`, `above`, `below`, and `back` are mapped to approximate angles;

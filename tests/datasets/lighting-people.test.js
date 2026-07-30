@@ -46,6 +46,47 @@ test('Yale B adapter parses illumination direction from filenames', () => {
   assert.equal(adapter.parse('notes/readme.txt'), null);
 });
 
+// Paths below are verbatim from the extracted ExtendedYaleB.tar.bz2 archive
+// (infohash 06e479f3...), which parsed all 16380 images with zero skips.
+test('Yale B adapter handles real archive paths and both angle signs', () => {
+  const adapter = adapterById('extended-yale-b');
+  const at = (p) => adapter.parse(`ExtendedYaleB/${p}`);
+
+  const negAz = at('yaleB37/yaleB37_P06A-110E+40.pgm');
+  assert.equal(negAz.subjectId, 'yaleB37');
+  assert.equal(negAz.pose, 'P06');
+  assert.equal(negAz.lighting.azimuthDeg, -110);
+  assert.equal(negAz.lighting.elevationDeg, 40);
+
+  const negBoth = at('yaleB37/yaleB37_P00A-070E-35.pgm');
+  assert.equal(negBoth.lighting.azimuthDeg, -70);
+  assert.equal(negBoth.lighting.elevationDeg, -35);
+
+  // Zero must stay 0, not -0 or NaN, for either component.
+  const zero = at('yaleB37/yaleB37_P07A-025E+00.pgm');
+  assert.equal(zero.lighting.elevationDeg, 0);
+  assert.ok(!Object.is(zero.lighting.elevationDeg, -0));
+
+  // The rig's extremes, per the parsed corpus.
+  assert.equal(at('yaleB11/yaleB11_P00A+130E+20.pgm').lighting.azimuthDeg, 130);
+  assert.equal(at('yaleB11/yaleB11_P00A+000E+90.pgm').lighting.elevationDeg, 90);
+
+  // Per-pose .info sidecars must not enter the image corpus.
+  assert.equal(at('yaleB37/yaleB37_P05.info'), null);
+});
+
+// yaleB16 is the one subject whose poses run P01..P09 with no P00, so any
+// "frontal = P00" filter silently drops it. Guard the assumption explicitly.
+test('Yale B pose labels are not guaranteed to include P00', () => {
+  const adapter = adapterById('extended-yale-b');
+
+  const p09 = adapter.parse('ExtendedYaleB/yaleB16/yaleB16_P09A+000E+00.pgm');
+  assert.equal(p09.subjectId, 'yaleB16');
+  assert.equal(p09.pose, 'P09');
+  assert.equal(p09.lighting.azimuthDeg, 0);
+  assert.equal(p09.lighting.elevationDeg, 0);
+});
+
 test('Multi-Illumination adapter parses scene and light index', () => {
   const parsed = adapterById('mit-multi-illumination').parse(
     'kingston_dining10/dir_17_mip5.jpg'
@@ -55,6 +96,37 @@ test('Multi-Illumination adapter parses scene and light index', () => {
   assert.equal(parsed.conditionId, 'dir_17');
   assert.equal(parsed.lighting.sourceIndex, 17);
   assert.equal(parsed.variant.mip, 5);
+});
+
+// Paths below are verbatim from the SDK's tests/data fixtures, so this case is
+// pinned to real filenames rather than ones written from documentation.
+test('Multi-Illumination adapter handles real SDK fixture paths', () => {
+  const adapter = adapterById('mit-multi-illumination');
+
+  const mip6 = adapter.parse('everett_kitchen2/dir_0_mip6.jpg');
+  assert.equal(mip6.subjectId, 'everett_kitchen2');
+  assert.equal(mip6.lighting.sourceIndex, 0);
+  assert.equal(mip6.variant.mip, 6);
+
+  const mip7 = adapter.parse('everett_kitchen2_golden/dir_24_mip7.jpg');
+  assert.equal(mip7.subjectId, 'everett_kitchen2_golden');
+  assert.equal(mip7.lighting.sourceIndex, 24);
+  assert.equal(mip7.variant.mip, 7);
+
+  // Chrome light probes live one directory deeper and are not scene images.
+  assert.equal(
+    adapter.parse('everett_kitchen2/probes/dir_0_chrome32.jpg'),
+    null
+  );
+  assert.equal(adapter.parse('everett_kitchen2/thumb.jpg'), null);
+  assert.equal(adapter.parse('everett_kitchen2/materials_mip4.png'), null);
+});
+
+test('Multi-Illumination is not recorded as containing human subjects', () => {
+  assert.equal(
+    adapterById('mit-multi-illumination').subjectKind,
+    'indoor_scene_no_human_subject'
+  );
 });
 
 test('generic adapter maps named lighting directions to angles', () => {

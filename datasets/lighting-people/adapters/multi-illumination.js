@@ -22,6 +22,9 @@ function parse(relativePath) {
 module.exports = {
   id: 'mit-multi-illumination',
   label: 'A Dataset of Multi-Illumination Images in the Wild',
-  subjectKind: 'scene_with_occupants',
+  // Verified against the SDK's own scenes.json: all 1015 scenes are unoccupied
+  // rooms (lab, kitchen, living, basement, bedroom, bathroom, office, dining,
+  // lobby). This corpus contains no human subjects.
+  subjectKind: 'indoor_scene_no_human_subject',
   parse,
 };
