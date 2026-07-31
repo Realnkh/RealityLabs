@@ -60,6 +60,32 @@ before fusion.
 Absent evidence (`insufficient`) and a negative test result
 (`probabilistic_negative`) are different states and must not collapse into each other.
 
+### Decision plane (Layers 10–11)
+
+Layer 10 admits evidence only when it is bound to the observation being assessed
+and still fresh (`timestamp + freshnessMs`). Rejected records are recorded in the
+assessment's `excludedEvidence` with a reason — never downweighted, never silently
+dropped. Providers check their own bindings; fusion re-checks at the boundary.
+
+An assessment carries `status` **and** `basis`. `status` uses the spec's verdict
+vocabulary, which has no term for "tested and not found", so a negative result
+resolves to `unresolved`; `basis` records whether that was `no_evidence`,
+`tested_not_detected`, `all_evidence_excluded`, `insufficient_evidence`,
+`conflicting_evidence`, `positive_evidence`, or `out_of_scope`. Never let those
+collapse — `tested_not_detected` is the ceiling a negative test can reach.
+
+`independentSourceCount` counts distinct `independenceGroup` values. It currently
+*reports* independence; it does not weight by it, because status is
+existence-based. Weighting changes verdicts and is a deliberate decision, not a
+refactor.
+
+Layer 11 issues a receipt binding observation, content digest, action digest,
+claim-results digest, evidence references, assurance, policy/verifier versions,
+expiry, and a single-use nonce into one `bindingDigest`. `verifyReceipt` returns
+every failure, not the first. Binding is unconditional; signing (HMAC-SHA256)
+requires supplied key material, and an unsigned receipt says so in `limitations`
+rather than implying tamper-evidence it does not have.
+
 ### Layer 6 subproviders
 
 Layer 6 hosts independently evaluated subproviders — 6A lighting consistency,
