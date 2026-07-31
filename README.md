@@ -18,16 +18,17 @@ architecture in this repository.
 - Layer 6A lighting-and-shadow consistency provider contract and evidence pipeline
 - Layer 6B facial-mapping consistency provider contract and evidence pipeline
 - Layer 6C synthetic-media detection contract, dataset gate, and evidence pipeline
+- Layer 7 context-corroboration contract and source-chain evidence pipeline
 - One implementation module per validation layer
 - Claim-based results that preserve unresolved and not-applicable states
 - No raw-frame retention
 - Sandboxed renderer, context isolation, restrictive CSP, and narrow IPC bridge
 
-The MVP does **not** yet claim to detect deepfakes. Provenance, OCR, contextual
-corroboration, source identity, and trained forensic vision models are
-deliberately reported as unresolved until those systems are connected. Layers
-6A, 6B, and 6C define and validate model results, but trained lighting, facial
-landmark, and synthetic-media models are not bundled yet.
+The MVP does **not** yet claim to detect deepfakes. Provenance, OCR, live
+corroboration providers, source identity, and trained forensic vision models
+are deliberately reported as unresolved until those systems are connected.
+Layers 6A, 6B, 6C, and 7 define and validate provider results, but trained
+vision models and external corroboration adapters are not bundled yet.
 
 ## Layer 6A: Lighting and Shadow Consistency
 
@@ -92,6 +93,24 @@ export, manifest example, and split-leakage validator are implemented. Start wit
 before collecting data. A trained checkpoint and local inference worker remain
 future work.
 
+## Layer 7: Context and Independent Corroboration
+
+Layer 7 evaluates whether visible captions and factual claims agree with
+independent evidence. It creates a separate evidence record for each tested
+claim and distinguishes authoritative records, independent reporting,
+single-source checks, and heuristics.
+
+The contract retains only bounded claim summaries, SHA-256 claim digests, and
+sanitized citation metadata. Captured page content, excerpts, DOM, provider
+responses, credentials, and OCR buffers are excluded. Repeated publications
+with one upstream `sourceChainId` count as one independent source.
+
+The contract, desktop sanitization, observation/frame binding, freshness
+checks, source-chain deduplication, evidence routing, provider specification,
+and tests are implemented. OCR, reverse search, fact-check, archive,
+time/location, and primary-record adapters remain future work. See
+[`PROVIDER_INTEGRATION.md`](src/layers/layer-07-context-corroboration/PROVIDER_INTEGRATION.md).
+
 ## Run locally
 
 Requirements:
@@ -130,7 +149,8 @@ npm.cmd test
 - The monitoring state is visible in both expanded and collapsed modes.
 - Frame pixels remain inside the sandboxed renderer in this MVP.
 - Only a downsampled fingerprint, aggregate visual measurements, scoped POI
-  metadata, and sanitized model findings cross into the main process.
+  metadata, sanitized model findings, and bounded context citations cross into
+  the main process.
 - Raw frames are not written to disk or retained by the validation pipeline.
 - The window asks Windows to exclude the overlay itself from screen capture.
 
@@ -150,7 +170,7 @@ The intended order is:
 1. OCR and DOM-aware browser adapter
 2. C2PA provenance validation
 3. URL, publisher, and source-identity checks
-4. Contextual corroboration and reverse matching
+4. Connect contextual corroboration and reverse-matching adapters to Layer 7
 5. Connect and evaluate the Layer 6A lighting model, Layer 6B local facial
    detector/temporal landmark tracker, and Layer 6C synthetic-media detector
 6. Meeting and enterprise policy integrations
