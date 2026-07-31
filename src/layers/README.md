@@ -16,7 +16,10 @@ Layer subproviders:
 
 - Layer 6A lives under `layer-06-manipulation-analysis/` and produces
   lighting-and-shadow consistency evidence.
+- Layer 6B produces privacy-minimized facial-mapping consistency evidence.
+- Layer 6C produces learned synthetic-media evidence and defines a rights-aware
+  dataset manifest with held-out-generator split validation.
 - Subproviders return separate evidence records. Their confidence values are
   not averaged inside the parent layer; Layer 10 performs claim-level fusion.
-- Layer 6A is currently a validated provider contract and pipeline scaffold.
-  Until a trained model is connected, it returns `insufficient`.
+- Layers 6A, 6B, and 6C are currently validated provider contracts and pipeline
+  scaffolds. Until trained models are connected, they return `insufficient`.

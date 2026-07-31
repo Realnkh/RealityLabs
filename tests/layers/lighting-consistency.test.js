@@ -110,7 +110,7 @@ test('rejects a lighting result bound to another frame', async () => {
   assert.equal(evidence.confidence, null);
 });
 
-test('Layer 6 preserves telemetry, 6A, and 6B as separate evidence records', async () => {
+test('Layer 6 preserves telemetry, 6A, 6B, and 6C as separate evidence records', async () => {
   const evidence = await layer06.evaluate({
     observation: observation(),
     normalized: {
@@ -120,13 +120,14 @@ test('Layer 6 preserves telemetry, 6A, and 6B as separate evidence records', asy
     },
   });
 
-  assert.equal(evidence.length, 3);
+  assert.equal(evidence.length, 4);
   assert.deepEqual(
     evidence.map((record) => record.method),
     [
       'local_visual_telemetry',
       'lighting_consistency_model',
       'facial_mapping_consistency_model',
+      'synthetic_media_detection_model',
     ]
   );
 });

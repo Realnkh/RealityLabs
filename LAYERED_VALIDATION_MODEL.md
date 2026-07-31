@@ -352,6 +352,24 @@ reusable biometric templates stay within the local analysis boundary and are
 discarded. Only bounded regions, aggregate consistency metrics, sanitized
 findings, and model metadata enter the evidence pipeline.
 
+#### Layer 6C — Synthetic Media Detection
+
+Runs a supervised local classifier over a fingerprint-bound image or video
+frame to detect learned signals associated with fully generated media, face
+swaps, reenactment, inpainting, and other generative edits. It remains separate
+from Layer 3 provenance checks and must not use C2PA, metadata, file names, or
+watermarks as visual-model features.
+
+Layer 6C must abstain when the input is outside the evaluated content types or
+when evidence sufficiency is too low. It must record the model, training-dataset,
+and calibration versions. A negative result means only that the tested model
+did not detect a learned synthetic signal. It is never proof of authenticity.
+
+Training and release evaluation must isolate source originals and derivatives,
+people, scenes, prompt groups, and exact generator versions across splits.
+Generator families excluded from training are required for validation and test
+evaluation because same-generator accuracy does not establish generalization.
+
 Image and video:
 
 - Spatial and frequency anomalies

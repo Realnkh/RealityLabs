@@ -17,6 +17,7 @@ architecture in this repository.
 - Periodic local discovery of visible points of interest with scoped preview boxes
 - Layer 6A lighting-and-shadow consistency provider contract and evidence pipeline
 - Layer 6B facial-mapping consistency provider contract and evidence pipeline
+- Layer 6C synthetic-media detection contract, dataset gate, and evidence pipeline
 - One implementation module per validation layer
 - Claim-based results that preserve unresolved and not-applicable states
 - No raw-frame retention
@@ -25,8 +26,8 @@ architecture in this repository.
 The MVP does **not** yet claim to detect deepfakes. Provenance, OCR, contextual
 corroboration, source identity, and trained forensic vision models are
 deliberately reported as unresolved until those systems are connected. Layers
-6A and 6B define and validate model results, but trained lighting and facial
-landmark models are not bundled yet.
+6A, 6B, and 6C define and validate model results, but trained lighting, facial
+landmark, and synthetic-media models are not bundled yet.
 
 ## Layer 6A: Lighting and Shadow Consistency
 
@@ -70,6 +71,26 @@ landmark coordinates are removed during normalization, and the layer does not
 perform facial recognition or retain reusable biometric templates. The provider
 contract, binding checks, evidence routing, and tests are implemented.
 Connecting a local detector and temporal landmark model remains future work.
+
+## Layer 6C: Synthetic Media Detection
+
+Layer 6C is a separate supervised forensic provider for learned signals
+associated with fully generated images, face swaps, reenactment, inpainting,
+and other generative edits. It does not inspect provenance metadata or
+watermarks; those belong to Layer 3.
+
+The provider accepts only a sanitized, fingerprint-bound local model result.
+Raw pixels, model embeddings, and patch tensors stay inside the renderer
+worker. Applicable results require confidence, and stale or incorrectly bound
+results are rejected. A negative result means only that the tested model found
+no learned synthetic-media signal; it never proves authenticity.
+
+The provider contract, Layer 2 and Layer 6 routing, runtime post-processing,
+tests, dataset specification, training/evaluation/calibration scaffold, ONNX
+export, manifest example, and split-leakage validator are implemented. Start with
+[`DATASET_SPECIFICATION.md`](src/layers/layer-06-manipulation-analysis/layer-06c-synthetic-media-detection/DATASET_SPECIFICATION.md)
+before collecting data. A trained checkpoint and local inference worker remain
+future work.
 
 ## Run locally
 
@@ -130,6 +151,6 @@ The intended order is:
 2. C2PA provenance validation
 3. URL, publisher, and source-identity checks
 4. Contextual corroboration and reverse matching
-5. Connect and evaluate the Layer 6A lighting model and Layer 6B local facial
-   detector/temporal landmark tracker
+5. Connect and evaluate the Layer 6A lighting model, Layer 6B local facial
+   detector/temporal landmark tracker, and Layer 6C synthetic-media detector
 6. Meeting and enterprise policy integrations

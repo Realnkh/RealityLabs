@@ -45,7 +45,7 @@ test('binds a local observation without overstating deeper claims', async () => 
   const manipulation = result.assessments.find(
     (assessment) => assessment.claim === 'manipulation'
   );
-  assert.equal(manipulation.evidenceIds.length, 3);
+  assert.equal(manipulation.evidenceIds.length, 4);
   assert.equal(result.response.action, 'continue_with_caution');
   assert.equal(result.response.receipt.rawFramesRetained, false);
 });
@@ -166,5 +166,47 @@ test('routes a fresh fingerprint-bound facial mapping result through Layer 6B', 
   );
 
   assert.equal(manipulation.status, 'suspicious');
-  assert.equal(manipulation.evidenceIds.length, 3);
+  assert.equal(manipulation.evidenceIds.length, 4);
+});
+
+test('routes a fresh fingerprint-bound synthetic-media result through Layer 6C', async () => {
+  const frameFingerprint = 'a'.repeat(64);
+  const sampledAt = Date.now();
+  const result = await runValidationSession(
+    request({
+      frame: {
+        ...request().frame,
+        fingerprint: frameFingerprint,
+        sampledAt,
+      },
+      syntheticMediaAnalysis: {
+        status: 'synthetic_signal_detected',
+        frameFingerprint,
+        sampledAt,
+        confidence: 0.88,
+        testedScope: 'Visible image in POI 1',
+        contentType: 'still_image',
+        model: {
+          name: 'test-synthetic-detector',
+          version: '0.1.0',
+          trainingDatasetVersion: 'pilot-1',
+          calibrationVersion: 'calibration-1',
+        },
+        testedManipulationTypes: ['fully_synthetic', 'face_swap'],
+        findings: [],
+        metrics: {
+          syntheticProbability: 0.88,
+          evidenceSufficiency: 0.92,
+          distributionShiftScore: 0.1,
+          patchCoverage: 0.8,
+        },
+      },
+    })
+  );
+  const manipulation = result.assessments.find(
+    (assessment) => assessment.claim === 'manipulation'
+  );
+
+  assert.equal(manipulation.status, 'suspicious');
+  assert.equal(manipulation.evidenceIds.length, 4);
 });

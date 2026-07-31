@@ -10,6 +10,9 @@ Submodules may include:
 - **Layer 6B: Facial Mapping Consistency** — evaluates fingerprint-bound facial
   landmark topology, contour continuity, and temporal geometry without retaining
   raw landmarks or performing identity recognition
+- **Layer 6C: Synthetic Media Detection** — evaluates learned signals associated
+  with generated and generatively manipulated media without inspecting
+  provenance markers or retaining raw pixels and embeddings
 - Image and video forensics
 - Audio and speaker forensics
 - Document and web-structure analysis
@@ -21,3 +24,8 @@ detected" never proves natural origin.
 
 Each submodule returns its own evidence record. Layer 6 does not average or
 silently combine provider scores; Layer 10 performs claim-level fusion.
+
+Layer 6C includes a dataset specification and manifest validator. It requires
+documented ML-training permission and prevents source media, derivation groups,
+people, scenes, prompts, and exact generator versions from crossing data
+splits.

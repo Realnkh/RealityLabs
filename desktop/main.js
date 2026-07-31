@@ -18,6 +18,9 @@ const {
 const {
   normalizeFacialMappingModelResult,
 } = require('../src/layers/layer-06-manipulation-analysis/layer-06b-facial-mapping-consistency/model-result');
+const {
+  normalizeSyntheticMediaModelResult,
+} = require('../src/layers/layer-06-manipulation-analysis/layer-06c-synthetic-media-detection/model-result');
 
 const EXPANDED_SIZE = Object.freeze({ width: 500, height: 720 });
 const COLLAPSED_SIZE = Object.freeze({ width: 500, height: 86 });
@@ -180,6 +183,9 @@ function registerIpcHandlers() {
       ),
       facialMappingAnalysis: normalizeFacialMappingModelResult(
         payload.facialMappingAnalysis
+      ),
+      syntheticMediaAnalysis: normalizeSyntheticMediaModelResult(
+        payload.syntheticMediaAnalysis
       ),
     };
 
