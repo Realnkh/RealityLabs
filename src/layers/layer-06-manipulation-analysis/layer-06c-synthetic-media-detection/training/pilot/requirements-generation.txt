@@ -1,0 +1,5 @@
+diffusers>=0.35,<1
+transformers>=4.56,<6
+accelerate>=1.10,<2
+safetensors>=0.6,<1
+huggingface_hub>=0.34,<2

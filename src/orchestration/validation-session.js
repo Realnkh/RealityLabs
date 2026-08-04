@@ -29,13 +29,22 @@ async function runValidationSession(request) {
     observation,
     normalized: acquisition.normalized,
   };
+  const contextAnalysis = request.contextAnalysis
+    ? {
+        ...request.contextAnalysis,
+        observationId: observation.observationId,
+      }
+    : null;
 
   const providerEvidence = await Promise.all([
     layer03.evaluate(providerContext),
     layer04.evaluate(providerContext),
     layer05.evaluate(providerContext),
     layer06.evaluate(providerContext),
-    layer07.evaluate(providerContext),
+    layer07.evaluate({
+      ...providerContext,
+      contextAnalysis,
+    }),
     layer08.evaluate(providerContext),
     layer09.evaluate(providerContext),
   ]);

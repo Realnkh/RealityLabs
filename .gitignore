@@ -4,6 +4,7 @@ out/
 coverage/
 *.log
 .venv/
+.model-cache/
 __pycache__/
 *.pyc
 *.pt

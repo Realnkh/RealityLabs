@@ -424,6 +424,12 @@ This layer should track evidence independence. Ten sites repeating one original 
 
 This layer is essential because a completely authentic image can still support a false claim.
 
+The implementation accepts only fingerprint-bound, short-lived, sanitized
+provider results. It emits one evidence record per tested claim and retains
+bounded citation metadata plus deduplicated source-chain summaries rather than
+page content or provider response bodies. Applicable results require a claim
+digest, finite confidence, and at least one assigned source chain.
+
 ### Layer 8 — Live Presence and Trusted Capture (Conditional)
 
 Used only when the claim requires proof that a real person or event is present now.

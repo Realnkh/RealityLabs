@@ -23,3 +23,6 @@ Layer subproviders:
   not averaged inside the parent layer; Layer 10 performs claim-level fusion.
 - Layers 6A, 6B, and 6C are currently validated provider contracts and pipeline
   scaffolds. Until trained models are connected, they return `insufficient`.
+- Layer 7 creates one evidence record per tested contextual claim and
+  deduplicates repeated publications by upstream source chain. Until a
+  corroboration adapter is connected, it returns `insufficient`.
