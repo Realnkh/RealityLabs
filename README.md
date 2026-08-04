@@ -17,18 +17,24 @@ architecture in this repository.
 - Periodic local discovery of visible points of interest with scoped preview boxes
 - Layer 6A lighting-and-shadow consistency provider contract and evidence pipeline
 - Layer 6B facial-mapping consistency provider contract and evidence pipeline
+- Layer 5 claimed-source parsing of capture labels with a confusable-brand
+  lookalike heuristic
 - Layer 6C synthetic-media detection contract, dataset gate, and evidence pipeline
 - Layer 7 context-corroboration contract and source-chain evidence pipeline
+- Layer 10 evidence fusion that binds, expires, and explains admitted evidence
+- Layer 11 bound, expiring, optionally signed validation receipts
 - One implementation module per validation layer
 - Claim-based results that preserve unresolved and not-applicable states
 - No raw-frame retention
 - Sandboxed renderer, context isolation, restrictive CSP, and narrow IPC bridge
 
-The MVP does **not** yet claim to detect deepfakes. Provenance, OCR, live
-corroboration providers, source identity, and trained forensic vision models
-are deliberately reported as unresolved until those systems are connected.
-Layers 6A, 6B, 6C, and 7 define and validate provider results, but trained
-vision models and external corroboration adapters are not bundled yet.
+The MVP does **not** yet claim to detect deepfakes. Provenance, OCR, contextual
+corroboration, verified source identity, and trained forensic vision models are
+deliberately reported as unresolved until those systems are connected. Layer 5
+parses claimed source labels locally, but identity remains claimed-only until
+platform adapters are connected. Layers 6A, 6B, 6C, and 7 define and validate
+provider results, but trained vision models and external corroboration adapters
+are not bundled yet.
 
 ## Layer 6A: Lighting and Shadow Consistency
 
@@ -53,6 +59,12 @@ model metadata enter the validation pipeline.
 
 The provider contract and evidence routing are implemented. Connecting and
 evaluating a trained lighting model remains future work.
+
+Dataset tooling for that future model lives in
+[`datasets/lighting-people/`](datasets/lighting-people/). It builds a labelled
+manifest of subjects photographed under known illumination directions from a
+research dataset you obtain and license yourself; no images are stored in this
+repository.
 
 ## Layer 6B: Facial Mapping Consistency
 
@@ -160,6 +172,8 @@ npm.cmd test
 - [`src/contracts/`](src/contracts/) — versioned evidence contracts
 - [`src/layers/`](src/layers/) — one module per validation layer
 - [`src/orchestration/`](src/orchestration/) — validation-session coordinator
+- [`datasets/lighting-people/`](datasets/lighting-people/) — Layer 6A lighting
+  dataset ingestion tooling and manifest schema
 - [`tests/`](tests/) — contract and orchestration tests
 - [`LAYERED_VALIDATION_MODEL.md`](LAYERED_VALIDATION_MODEL.md) — full architecture
 

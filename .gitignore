@@ -14,3 +14,6 @@ artifacts/
 .DS_Store
 Thumbs.db
 .worktrees/
+
+datasets/*/images/
+datasets/**/manifest.json

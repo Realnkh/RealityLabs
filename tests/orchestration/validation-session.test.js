@@ -110,6 +110,23 @@ test('binds valid POIs as child observations and rejects invalid bounds', async 
   assert.match(point.limitations[1], /not proof/i);
 });
 
+test('flags a confusable brand window label as suspicious source identity', async () => {
+  const result = await runValidationSession(
+    request({
+      source: {
+        id: 'window:42:0',
+        name: 'PayPаl · Log in - Google Chrome',
+      },
+    })
+  );
+  const sourceIdentity = result.assessments.find(
+    (assessment) => assessment.claim === 'source_identity'
+  );
+
+  assert.equal(sourceIdentity.status, 'suspicious');
+  assert.equal(result.response.action, 'inspect');
+});
+
 test('routes a fingerprint-bound lighting result through Layer 6A', async () => {
   const frameFingerprint = 'a'.repeat(64);
   const result = await runValidationSession(
