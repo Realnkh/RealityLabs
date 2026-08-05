@@ -22,6 +22,9 @@ const {
   normalizeSyntheticMediaModelResult,
 } = require('../src/layers/layer-06-manipulation-analysis/layer-06c-synthetic-media-detection/model-result');
 const {
+  normalizeProcessingProfileResult,
+} = require('../src/layers/layer-06-manipulation-analysis/layer-06d-processing-profile/model-result');
+const {
   normalizeCompositeBoundaryModelResult,
 } = require('../src/layers/layer-06-manipulation-analysis/layer-06e-composite-boundary-consistency/model-result');
 const {
@@ -192,6 +195,9 @@ function registerIpcHandlers() {
       ),
       syntheticMediaAnalysis: normalizeSyntheticMediaModelResult(
         payload.syntheticMediaAnalysis
+      ),
+      processingProfileAnalysis: normalizeProcessingProfileResult(
+        payload.processingProfileAnalysis
       ),
       compositeBoundaryAnalysis: normalizeCompositeBoundaryModelResult(
         payload.compositeBoundaryAnalysis

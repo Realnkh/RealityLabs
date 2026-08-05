@@ -163,3 +163,65 @@ test('rejects stale facial mapping results', async () => {
   assert.equal(evidence.evidenceClass, 'insufficient');
 });
 
+function closedEnvelope() {
+  return {
+    evaluable: false,
+    profileStatus: 'out_of_envelope',
+    blockingSignatures: [{ type: 'geometric_warp', magnitude: 0.55 }],
+    reason: 'Facial geometry reshaping was detected.',
+  };
+}
+
+test('a beauty-filter envelope downgrades a mapping anomaly to insufficient', async () => {
+  const evidence = await facialMappingConsistency.evaluate({
+    observation: observation(),
+    normalized: { facialMappingAnalysis: boundAnalysis() },
+    processingEnvelope: closedEnvelope(),
+  });
+
+  assert.equal(
+    evidence.result,
+    'facial_mapping_analysis_out_of_processing_envelope'
+  );
+  assert.equal(evidence.evidenceClass, 'insufficient');
+  assert.equal(evidence.confidence, null);
+  assert.equal(evidence.details.rawLandmarksRetained, false);
+  assert.equal(evidence.details.identityInferencePerformed, false);
+});
+
+test('the envelope applies symmetrically to a negative mapping result', async () => {
+  const evidence = await facialMappingConsistency.evaluate({
+    observation: observation(),
+    normalized: {
+      facialMappingAnalysis: boundAnalysis({
+        status: 'no_anomaly_detected',
+        confidence: 0.77,
+      }),
+    },
+    processingEnvelope: closedEnvelope(),
+  });
+
+  assert.equal(
+    evidence.result,
+    'facial_mapping_analysis_out_of_processing_envelope'
+  );
+  assert.equal(evidence.evidenceClass, 'insufficient');
+});
+
+test('an open envelope leaves the facial mapping result untouched', async () => {
+  const evidence = await facialMappingConsistency.evaluate({
+    observation: observation(),
+    normalized: { facialMappingAnalysis: boundAnalysis() },
+    processingEnvelope: {
+      evaluable: true,
+      profileStatus: 'within_envelope',
+      blockingSignatures: [],
+      reason: null,
+    },
+  });
+
+  assert.equal(evidence.result, 'possible_facial_mapping_inconsistency');
+  assert.equal(evidence.evidenceClass, 'probabilistic_positive');
+  assert.equal(evidence.details.processingEnvelopeStatus, 'within_envelope');
+});
+

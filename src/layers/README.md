@@ -26,7 +26,7 @@ Layer subproviders:
   6A and 6C and carries no demographic signal.
 - Subproviders return separate evidence records. Their confidence values are
   not averaged inside the parent layer; Layer 10 performs claim-level fusion.
-- Layers 6A, 6B, 6C, and 6D are currently validated provider contracts and
+- Layers 6A through 6E are currently validated provider contracts and
   pipeline scaffolds. Until models are connected, they return `insufficient`.
 - Layer 7 creates one evidence record per tested contextual claim and
   deduplicates repeated publications by upstream source chain. Until a

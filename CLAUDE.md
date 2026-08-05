@@ -120,10 +120,11 @@ rather than implying tamper-evidence it does not have.
 ### Layer 6 subproviders
 
 Layer 6 hosts independently evaluated subproviders — 6A lighting consistency,
-6B facial mapping, 6C synthetic media, 6E composite boundary — each returning
+6B facial mapping, 6C synthetic media, 6D processing profile, 6E composite
+boundary — each returning
 its **own** evidence record.
 Layer 6 never averages or merges their confidences; claim-level fusion is Layer 10's job.
-All four currently return `insufficient` because no model is connected. A new
+All five currently return `insufficient` because no model is connected. A new
 subprovider must be independent in mechanism, not just separate in code: two
 providers that fail together are one voice at Layer 10.
 

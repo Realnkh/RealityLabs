@@ -18,6 +18,7 @@ const EXPECTED_METHODS = [
   'lighting_consistency_model',
   'facial_mapping_consistency_model',
   'synthetic_media_detection_model',
+  'processing_profile_analyzer',
   'composite_boundary_consistency_analysis',
 ];
 

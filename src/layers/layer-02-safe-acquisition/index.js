@@ -36,6 +36,12 @@ async function evaluate({ request, observation }) {
             observationId: observation.observationId,
           }
         : null,
+      processingProfileAnalysis: request.processingProfileAnalysis
+        ? {
+            ...request.processingProfileAnalysis,
+            observationId: observation.observationId,
+          }
+        : null,
       compositeBoundaryAnalysis: request.compositeBoundaryAnalysis
         ? {
             ...request.compositeBoundaryAnalysis,
