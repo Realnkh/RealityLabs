@@ -114,6 +114,44 @@ Low-risk ambiguity should invite inspection. High-risk contradictory evidence ma
 
 Screen access must be visible, revocable, scoped, and minimized. Sensitive data should not be collected merely because it is visible.
 
+### 3.7 The evidence plane is a council, not a cascade
+
+Layers 3–9, and the columns of the passive-authenticity subsystem, are not
+stages that refine one running score. Each is a seated member with a declared
+competence, speaking only to what it can measure, and the record preserves every
+voice — including the ones that disagree.
+
+That framing is not decoration. It is why:
+
+- each provider returns its **own** evidence record, and Layer 6 never averages
+  6A, 6B, and 6C into a house opinion;
+- `scope` and `limitations` travel with every result, because a member speaks
+  only to its own competence;
+- a member that cannot measure its quantity must **recuse** — `insufficient`,
+  `out_of_scope`, or an abstaining result carrying `anomaly: null` — rather than
+  vote zero, since silence and "nothing found" are different statements;
+- members drawing on the same method, model, or training data declare a shared
+  `independenceGroup` and are counted once, the way a council discounts members
+  who received their information from the same source;
+- contradictions are recorded as contradictions rather than resolved away;
+- fusion applies quorum rules — two columns to flag, `artifacts` never alone,
+  `context` never counting toward the threshold — instead of taking a majority.
+
+**A council's quality is bounded by the independence of its members and the
+discipline of its voting rule, never by its size.**
+
+This bound is quantitative, not rhetorical. If every member may independently
+raise a flag and each falsely flags clean content 1% of the time, nineteen
+members flag roughly 17% of authentic content (`0.99¹⁹ ≈ 0.83`). Against the
+99.5% specificity target in §12 that is not a shortfall but a different product,
+and at realistic prevalence most of those flags are wrong.
+
+Capacity is therefore added by **covering a capability that no seated member
+covers**, never by seating another member beside one that already votes the same
+way. Before adding a provider, state which attacker capability it forces and
+which existing member it is independent of. If neither answer is specific, the
+council gets louder rather than wiser.
+
 ---
 
 ## 4. The Claims the System Can Evaluate

@@ -36,6 +36,23 @@ platform adapters are connected. Layers 6A, 6B, 6C, and 7 define and validate
 provider results, but trained vision models and external corroboration adapters
 are not bundled yet.
 
+## How the layers relate: a council, not a cascade
+
+The validation layers are not stages that refine a single running score. Each is
+a seated member of a council with a declared competence, speaking only to what it
+can measure. A member that cannot measure its quantity recuses rather than voting
+zero, members drawing on the same model or training data count as one voice, and
+disagreement is recorded rather than averaged away. The result is a set of
+per-claim assessments with the reasoning attached — not a verdict handed down.
+
+That shapes what "more coverage" means here. A council's quality is bounded by
+the independence of its members and the discipline of its voting rule, never by
+its size: nineteen members that each falsely flag 1% of clean content would flag
+roughly 17% of authentic video between them. New providers are therefore added to
+cover a capability no existing member covers, not to add another voice beside one
+that already votes the same way. See §3.7 of
+[`LAYERED_VALIDATION_MODEL.md`](LAYERED_VALIDATION_MODEL.md).
+
 ## Layer 6A: Lighting and Shadow Consistency
 
 Layer 6A is an independently testable provider inside Layer 6. It is designed

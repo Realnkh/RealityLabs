@@ -38,6 +38,29 @@ The product deliberately does **not** output "real/fake". It produces per-claim
 assessments (`supported`/`disputed`/`suspicious`/`unresolved`/`not_applicable`) built
 from evidence records that each carry scope, confidence, and limitations.
 
+### The council model
+
+Evidence providers are a **council, not a cascade** (spec §3.7). Each is a seated
+member with a declared competence that speaks only to what it can measure; the
+record preserves every voice, including dissent. The vocabulary maps onto code:
+
+| Council concept | In the code |
+|---|---|
+| A member's own voice | Its own evidence record — Layer 6 never averages 6A/6B/6C |
+| Speaking to competence only | `scope` and `limitations` on every record |
+| Recusal | `insufficient` / `out_of_scope` / an abstention with `anomaly: null` |
+| Conflict of interest | A shared `independenceGroup`, counted once |
+| Quorum rules | Two columns to flag; `artifacts` never alone; `context` never counts |
+| Minutes, with dissent | `contradictions`, `excludedEvidence`, `basis` |
+| The signed record | The Layer 11 receipt |
+
+**Adding members is not free.** If each may independently flag and each falsely
+flags clean content 1% of the time, nineteen members flag ~17% of authentic
+content — against a 99.5% specificity target. Before adding a provider, state
+which attacker capability it forces and which existing member it is independent
+of. Absent specific answers, it adds noise, not evidence. Cover an uncovered
+capability rather than seating a second member beside one that votes the same way.
+
 ### Request flow
 
 `desktop/renderer.js` samples a frame locally → IPC `analysis:evaluate-frame` →
