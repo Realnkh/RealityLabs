@@ -281,10 +281,31 @@ node datasets/lighting-people/export-training-set.js \
 
 Output is `images/<split>/*.png`, `masks/<split>/*.png`, and
 `lighting-manifest.csv` with the seven columns `validate_manifest.py` requires.
-Masks are white inside the detected subject region and black outside, since the
-validator rejects a mask that is entirely one or the other. Images are 8-bit
-greyscale PNG, written by `png.js` — the repository has no runtime dependencies,
-so the four chunks are assembled over node's `zlib` rather than via an encoder.
+Images are 8-bit greyscale PNG, written by `png.js` — the repository has no
+runtime dependencies, so the four chunks are assembled over node's `zlib` rather
+than via an encoder.
+
+### Masks are silhouettes, not bounding boxes
+
+This matters more than it looks. The trainer relights *inside* the mask and uses
+the feathered mask as its localization target, so a rectangular mask teaches the
+model that manipulated regions are axis-aligned boxes — a shortcut that scores
+well in training and fails on real, subject-shaped edits.
+`MODEL_DEVELOPMENT.md` asks for a person mask, white for the subject and black
+for the environment.
+
+`segment.js` derives one from the same inter-lighting variance that locates the
+region: the dome light sweeps the subject while the room behind stays put, so
+variance separates subject from background with no learned model. It thresholds,
+opens to remove speckle, keeps the largest connected region, and fills interior
+holes such as dark eye sockets or a shadowed collar.
+
+Quality is reported per run as **box fill** — the fraction of the mask's own
+bounding box that the mask actually occupies. A value of `1.000` means a
+rectangle; the exported set averages well below that. A group whose silhouette
+is implausible (covering almost nothing or almost everything) is **skipped
+rather than falling back to a box**, since a box would reintroduce the shortcut
+silently. `--mask-shape box` exists for comparison only.
 
 `person_id` is the subject and `scene_id` is subject-plus-pose, so neither a
 person nor a capture geometry can span two splits; the validator checks both.

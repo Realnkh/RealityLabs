@@ -17,7 +17,8 @@ const path = require('node:path');
 
 const { readPgm } = require('./pgm');
 const { encodeGreyscalePng } = require('./png');
-const { detectSubjectRegion } = require('./region-detect');
+const { detectSubjectRegion, pixelVariance } = require('./region-detect');
+const { segmentSubject, boxFillRatio } = require('./segment');
 const { assignSplits, findSubjectLeakage } = require('./split');
 
 const USAGE = `Export Layer 6A trainer-ready images, masks, and manifest.
@@ -35,8 +36,14 @@ Options:
   --min-subject-mean <n> Skip frames whose subject region is darker than this
                          mean luminance, 0-255 (default 40)
   --detect-frames <n>    Frames sampled for region detection (default 12)
+  --mask-shape <kind>    silhouette (default) or box
   --seed <n>             Split seed (default 1)
   --help
+
+Masks default to a subject silhouette derived from inter-lighting variance.
+The trainer relights inside the mask and uses it as its localization target, so
+box masks teach it that manipulated regions are axis-aligned rectangles; real
+edits are subject-shaped. --mask-shape box exists for comparison only.
 
 Extreme light directions leave much of the subject in shadow; those frames are
 poor authentic inputs because the trainer relights them further. The azimuth,
@@ -61,8 +68,12 @@ function parseArgs(argv) {
   return flags;
 }
 
-// White inside the subject region, black outside. validate_manifest.py rejects
-// a mask that is entirely one or the other, so both must be present.
+// Bounding-box fallback, kept only for --mask-shape box.
+//
+// This is not the default and should not be: the trainer relights inside the
+// mask and uses it as its localization target, so rectangular masks teach the
+// model that manipulated regions are axis-aligned boxes. Real edits are
+// subject-shaped. MODEL_DEVELOPMENT.md asks for a person mask, not a box.
 function maskFor(region, width, height) {
   const x = Math.round(region.x * width);
   const y = Math.round(region.y * height);
@@ -115,6 +126,13 @@ function main() {
   const maxElevation = Number(flags['max-elevation'] ?? 45);
   const minSubjectMean = Number(flags['min-subject-mean'] ?? 40);
   const detectFrames = Number(flags['detect-frames'] ?? 12);
+  const maskShape = flags['mask-shape'] ?? 'silhouette';
+  if (!['silhouette', 'box'].includes(maskShape)) {
+    process.stderr.write(`--mask-shape must be silhouette or box (got "${maskShape}")\n`);
+    process.exitCode = 2;
+    return;
+  }
+  const silhouetteStats = [];
 
   const groups = new Map();
   for (const image of manifest.images) {
@@ -141,6 +159,25 @@ function main() {
       continue;
     }
 
+    // Silhouette from the same inter-lighting variance the region came from.
+    let groupMask = null;
+    if (maskShape === 'silhouette') {
+      const { variance, width, height } = pixelVariance(frames);
+      const segmented = segmentSubject(variance, width, height);
+      if (!segmented) {
+        // A rectangle here would reintroduce the shortcut, so drop the group
+        // rather than degrade its masks silently.
+        skipped.push({ group: key, reason: 'no plausible silhouette segmented' });
+        continue;
+      }
+      groupMask = segmented.pixels;
+      silhouetteStats.push({
+        group: key,
+        coverage: segmented.coverage,
+        boxFill: boxFillRatio(segmented.pixels, width, height),
+      });
+    }
+
     // Prefer the most frontal directions: least shadowed, so the trainer's own
     // relighting starts from an evenly lit subject.
     const wellLit = sorted
@@ -164,7 +201,7 @@ function main() {
     for (const record of wellLit) {
       if (taken >= perGroup) break;
       const image = readPgm(fs.readFileSync(path.join(imagesRoot, record.relativePath)));
-      const mask = maskFor(region, image.width, image.height);
+      const mask = groupMask ?? maskFor(region, image.width, image.height);
       const subjectMean = meanInsideMask(image, mask);
       if (subjectMean < minSubjectMean) {
         skipped.push({
@@ -251,6 +288,11 @@ function main() {
     return acc;
   }, {});
 
+  const meanOf = (values) =>
+    values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  const coverages = silhouetteStats.map((s) => s.coverage);
+  const fills = silhouetteStats.map((s) => s.boxFill).filter(Number.isFinite);
+
   process.stdout.write(
     `Exported      : ${rows.length} image/mask pairs\n`
       + `  train       : ${counts.train ?? 0}\n`
@@ -259,6 +301,13 @@ function main() {
       + `Subjects      : ${split.summary.subjects.train.length} train, `
       + `${split.summary.subjects.validation.length} validation, `
       + `${split.summary.subjects.test.length} test\n`
+      + `Mask shape    : ${maskShape}\n`
+      + (silhouetteStats.length
+        ? `  coverage    : ${(meanOf(coverages) * 100).toFixed(1)}% mean `
+          + `(${(Math.min(...coverages) * 100).toFixed(1)}-${(Math.max(...coverages) * 100).toFixed(1)}%)\n`
+          + `  box fill    : ${meanOf(fills).toFixed(3)} mean `
+          + `(1.000 would mean rectangles)\n`
+        : '')
       + `Skipped       : ${skipped.length}\n`
       + `Manifest      : ${path.join(outDir, 'lighting-manifest.csv')}\n`
   );
