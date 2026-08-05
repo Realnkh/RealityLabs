@@ -19,6 +19,10 @@ const {
   summarizeLeakage,
 } = require('../../datasets/lighting-people/leakage');
 const {
+  assignSplits,
+  findSubjectLeakage,
+} = require('../../datasets/lighting-people/split');
+const {
   parseArgs,
   parseRegion,
 } = require('../../datasets/lighting-people/build-composites');
@@ -322,6 +326,76 @@ test('leakage summary reports base and donor lighting separately', () => {
   // Distinct donors, one per label, fully determine it.
   assert.equal(summary.donorLighting.accuracy, 100);
   assert.equal(summary.subjectId.accuracy, 50);
+});
+
+function splitSamples(subjectCount, perSubject = 4) {
+  const out = [];
+  for (let s = 0; s < subjectCount; s += 1) {
+    for (let n = 0; n < perSubject; n += 1) {
+      out.push({
+        subjectId: `yaleB${String(s + 11).padStart(2, '0')}`,
+        label: n % 2 === 0 ? 'lighting_consistent' : 'lighting_inconsistent',
+      });
+    }
+  }
+  return out;
+}
+
+// Splitting by sample would put the same face in train and test, letting a
+// model memorise identity instead of reasoning about illumination.
+test('splits are disjoint by subject, never by sample', () => {
+  const { samples, summary } = assignSplits(splitSamples(28), { seed: 3 });
+
+  assert.equal(findSubjectLeakage(samples).length, 0);
+
+  const train = new Set(summary.subjects.train);
+  const validation = new Set(summary.subjects.validation);
+  const test = new Set(summary.subjects.test);
+
+  for (const id of train) assert.ok(!validation.has(id) && !test.has(id));
+  for (const id of validation) assert.ok(!test.has(id));
+  assert.equal(train.size + validation.size + test.size, 28);
+  assert.equal(
+    summary.counts.train + summary.counts.validation + summary.counts.test,
+    samples.length
+  );
+});
+
+test('every split receives at least one subject even when lopsided', () => {
+  const { summary } = assignSplits(splitSamples(4), {
+    seed: 1,
+    ratios: { train: 0.98, validation: 0.01, test: 0.01 },
+  });
+
+  assert.ok(summary.subjects.train.length >= 1);
+  assert.ok(summary.subjects.validation.length >= 1);
+  assert.ok(summary.subjects.test.length >= 1);
+});
+
+test('splits are deterministic for a seed and vary across seeds', () => {
+  const a = assignSplits(splitSamples(28), { seed: 5 });
+  const b = assignSplits(splitSamples(28), { seed: 5 });
+  const c = assignSplits(splitSamples(28), { seed: 6 });
+
+  assert.deepEqual(a.summary.subjects, b.summary.subjects);
+  assert.notDeepEqual(a.summary.subjects, c.summary.subjects);
+});
+
+test('splitting refuses a corpus too small to be subject-disjoint', () => {
+  assert.throws(() => assignSplits(splitSamples(2)), /at least three subjects/);
+});
+
+test('leakage detector catches a subject spanning two splits', () => {
+  const samples = [
+    { subjectId: 'yaleB11', split: 'train', label: 'lighting_consistent' },
+    { subjectId: 'yaleB11', split: 'test', label: 'lighting_inconsistent' },
+    { subjectId: 'yaleB12', split: 'train', label: 'lighting_consistent' },
+  ];
+
+  const leaked = findSubjectLeakage(samples);
+  assert.equal(leaked.length, 1);
+  assert.equal(leaked[0].subjectId, 'yaleB11');
+  assert.deepEqual(leaked[0].splits, ['test', 'train']);
 });
 
 test('region detection finds the area that varies across frames', () => {

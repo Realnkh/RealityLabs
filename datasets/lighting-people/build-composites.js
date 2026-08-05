@@ -14,6 +14,7 @@ const { compositeRegion, changedFraction } = require('./composite');
 const { detectSubjectRegion } = require('./region-detect');
 const { planPairs, DEFAULTS } = require('./pair-plan');
 const { summarizeLeakage } = require('./leakage');
+const { assignSplits, findSubjectLeakage } = require('./split');
 
 const USAGE = `Build Layer 6A lighting-consistency composites.
 
@@ -32,8 +33,14 @@ Options:
   --min-changed <frac>    Drop samples changing less than this fraction (default 0.02)
   --detect-frames <n>     Frames sampled for region detection (default 12)
   --seed <n>              PRNG seed (default ${DEFAULTS.seed})
+  --train-ratio <f>       Subject share for train (default 0.6)
+  --validation-ratio <f>  Subject share for validation (default 0.2)
+  --test-ratio <f>        Subject share for test (default 0.2)
   --limit <n>             Stop after n samples (useful for a smoke run)
   --help
+
+Splits are assigned by subject, never by sample, so no person appears in more
+than one split. The build fails if that is ever violated.
 `;
 
 function parseArgs(argv) {
@@ -172,6 +179,27 @@ function main() {
     return acc;
   }, {});
 
+  // Subject-disjoint splits: the same person must never appear in two splits,
+  // or the model can memorise faces instead of learning illumination.
+  const split = assignSplits(samples, {
+    seed: flags.seed ? Number(flags.seed) : undefined,
+    ratios: flags['train-ratio']
+      ? {
+          train: Number(flags['train-ratio']),
+          validation: Number(flags['validation-ratio'] ?? 0.2),
+          test: Number(flags['test-ratio'] ?? 0.2),
+        }
+      : undefined,
+  });
+  const leaked = findSubjectLeakage(split.samples);
+  if (leaked.length > 0) {
+    process.stderr.write(
+      `Subject leakage across splits: ${JSON.stringify(leaked)}\n`
+    );
+    process.exitCode = 1;
+    return;
+  }
+
   const labels = {
     labelsVersion: 1,
     builtAt: new Date().toISOString(),
@@ -190,8 +218,9 @@ function main() {
       minChanged,
     },
     counts: { total: samples.length, ...counts },
+    split: split.summary,
     leakage: summarizeLeakage(samples),
-    samples,
+    samples: split.samples,
   };
 
   fs.writeFileSync(
@@ -207,6 +236,13 @@ function main() {
       + `  inconsistent: ${counts.lighting_inconsistent ?? 0}\n`
       + `Dropped       : ${dropped.length}\n`
       + `Groups skipped: ${skipped.length}\n`
+      + `Splits (subject-disjoint):\n`
+      + `  train      : ${split.summary.counts.train} samples, `
+      + `${split.summary.subjects.train.length} subjects\n`
+      + `  validation : ${split.summary.counts.validation} samples, `
+      + `${split.summary.subjects.validation.length} subjects\n`
+      + `  test       : ${split.summary.counts.test} samples, `
+      + `${split.summary.subjects.test.length} subjects\n`
       + `Leakage (50 = none, 100 = label fully determined):\n`
       + `  base lighting : ${leak.baseLighting?.accuracy ?? 'n/a'}%\n`
       + `  donor lighting: ${leak.donorLighting?.accuracy ?? 'n/a'}%\n`

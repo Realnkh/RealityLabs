@@ -210,6 +210,26 @@ that figure — not 50% — is the floor a result must beat before it demonstrat
 any actual reasoning about consistency. Every run records its achieved leakage
 in `labels.json` under `leakage`, and prints it on completion.
 
+Leakage is **not uniform across splits**. On the default build it measures 66.2%
+on train, 73.6% on validation and **75.0% on test**, the smaller splits being
+noisier. Compare a test result against the test split's own floor, not the
+corpus-wide figure.
+
+### Splits are disjoint by subject
+
+Splitting by sample would place the same face in train and test, letting a model
+memorise identity rather than reason about illumination — the same failure
+Layer 6C's manifest validator refuses when a `person_id` spans two splits.
+
+Assignment is therefore by subject, and the build **fails** rather than warns if
+any subject reaches two splits. The default 60/20/20 subject share gives 17/6/5
+subjects and 612/216/180 samples, each split independently balanced 50/50 by
+class. Both samples from one base frame share a subject, so a base's consistent
+and inconsistent pair can never straddle a boundary.
+
+Override with `--train-ratio`, `--validation-ratio`, `--test-ratio`; every split
+is guaranteed at least one subject.
+
 Separation is measured as the true angle between light directions on the
 sphere, not as a difference of azimuths. Two sources at azimuth −130° and +130°
 are 260° apart in azimuth but nearly coincident when both sit near the pole;
