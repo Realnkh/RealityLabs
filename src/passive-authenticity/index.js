@@ -14,6 +14,8 @@ const trustVector = require('./trust-vector');
 const clip = require('./clip');
 const registry = require('./registry');
 const fusion = require('./fusion');
+const frameStats = require('./frame-stats');
+const confounderGate = require('./confounder-gate');
 const { reference_probe } = require('./layers/reference-probe');
 
 // Layers registered so far. One entry, and it is the wiring probe rather than
@@ -29,6 +31,8 @@ module.exports = {
   ...clip,
   ...registry,
   ...fusion,
+  ...frameStats,
+  ...confounderGate,
   reference_probe,
   createDefaultRegistry,
 };

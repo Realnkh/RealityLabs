@@ -48,21 +48,54 @@ Two properties are enforced in code with tests, not left as understandings:
   authenticity; an absent manifest is *zero information*, because most
   authentic video has no manifest either. Absence never raises an anomaly.
 
-## Status: build step 1 of 11 complete
+## Status: steps 1 and 3 built; step 2 (fixtures) is the open human task
 
 Per the specification's build order — one layer per work session, with measured
-numbers before moving on.
+numbers before moving on. The gate was built ahead of the fixtures at the
+project owner's direction; the consequence of that ordering is stated below
+rather than hidden.
 
-**Done:** interface (`LayerResult`, `TrustVector`, `Clip`), registration with
-the duration gate, fusion implementing the five ordered steps, and one trivial
-layer wired end to end.
+**Done — step 1:** interface (`LayerResult`, `TrustVector`, `Clip`),
+registration with the duration gate, fusion implementing the five ordered
+steps, one trivial layer wired end to end.
+
+**Done — step 3, mechanisms only:** `confounder_gate`
+([`confounder-gate.js`](confounder-gate.js), measurements in
+[`frame-stats.js`](frame-stats.js)). Detects edge-preserving smoothing (flat
+regions silenced while edges stay sharp — the combination natural footage and
+natural blur both lack), geometric warp from landmark ratios, low bitrate,
+tiny faces, missing audio, and targeted face-region degradation (surfaced as a
+signal for `composite`, not an exclusion). Applies the §4 output rules,
+records every exclusion reason, and is deterministic.
+
+**Validated vs not, precisely:**
+
+| Claim | Status |
+|---|---|
+| Mechanisms discriminate on constructed frames (filtered vs natural vs blurred, blocky vs smooth, degraded face vs normal) | Tested, 23 tests |
+| §4 output rules (filter → artifacts+composite out; bitrate; face size; audio) | Tested |
+| Missing pixel data excludes fragile columns rather than assuming clean | Tested |
+| **Thresholds hold on real social video** | **NOT validated — requires fixtures** |
+
+Every trust vector carries `quality.thresholdsValidated: false` until the
+fixture numbers exist. Calibrate against
+[`fixtures/passive-authenticity/`](../../fixtures/passive-authenticity/)
+(instructions there), then run:
+
+```bash
+npm run fixtures:measure-gate
+```
+
+It reports filter-detection rate on `authentic_filtered` first, false-filter
+rate on `authentic` second, and never reports accuracy.
 
 `reference_probe` is **not one of the nineteen layers**. It exists to prove the
-plumbing and abstains in production; it should be deleted once two real layers
-are registered.
+plumbing and abstains in production; delete it once two real layers are
+registered.
 
-**Next:** fixtures (`authentic/`, `authentic_filtered/`, `authentic_recaptured/`,
-minimum 20 each) — a human task — then `confounder_gate`.
+**Next:** populate fixtures (human task), calibrate the gate against them,
+then `c2pa_manifest` is already covered by Layer 3 — so `recapture` (step 5)
+is the next real layer to build.
 
 ## Already present elsewhere in this repo
 
