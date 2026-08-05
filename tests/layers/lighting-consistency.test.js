@@ -90,6 +90,92 @@ test('maps a bound lighting anomaly to probabilistic evidence', async () => {
   assert.equal(evidence.details.findings.length, 1);
 });
 
+// 6A declared freshnessMs on its evidence but never checked it, and its success
+// path fell back to observation.observedAt when the model omitted sampledAt.
+// Layer 10 admits on timestamp + freshnessMs, so an undated or expired result
+// reached fusion as a verdict.
+test('rejects a lighting result older than the freshness window', async () => {
+  const currentObservation = observation();
+  const evidence = await lightingConsistency.evaluate({
+    observation: currentObservation,
+    normalized: {
+      lightingConsistencyAnalysis: {
+        status: 'anomaly_detected',
+        observationId: currentObservation.observationId,
+        frameFingerprint: currentObservation.fingerprint,
+        sampledAt: currentObservation.observedAt - 60_000,
+        confidence: 0.97,
+        model: { name: 'test-lighting-model', version: '1.2.0' },
+      },
+    },
+  });
+
+  assert.equal(evidence.result, 'lighting_analysis_stale');
+  assert.equal(evidence.evidenceClass, 'insufficient');
+  assert.equal(evidence.confidence, null);
+});
+
+test('rejects a lighting result that carries no sample time', async () => {
+  const currentObservation = observation();
+  const evidence = await lightingConsistency.evaluate({
+    observation: currentObservation,
+    normalized: {
+      lightingConsistencyAnalysis: {
+        status: 'anomaly_detected',
+        observationId: currentObservation.observationId,
+        frameFingerprint: currentObservation.fingerprint,
+        confidence: 0.97,
+        model: { name: 'test-lighting-model', version: '1.2.0' },
+      },
+    },
+  });
+
+  assert.equal(evidence.result, 'lighting_analysis_stale');
+  assert.equal(evidence.evidenceClass, 'insufficient');
+});
+
+test('rejects an applicable lighting result with no confidence', async () => {
+  const currentObservation = observation();
+  const evidence = await lightingConsistency.evaluate({
+    observation: currentObservation,
+    normalized: {
+      lightingConsistencyAnalysis: {
+        status: 'anomaly_detected',
+        observationId: currentObservation.observationId,
+        frameFingerprint: currentObservation.fingerprint,
+        sampledAt: currentObservation.observedAt,
+        model: { name: 'test-lighting-model', version: '1.2.0' },
+      },
+    },
+  });
+
+  assert.equal(evidence.result, 'lighting_analysis_invalid');
+  assert.equal(evidence.evidenceClass, 'insufficient');
+  assert.equal(evidence.confidence, null);
+});
+
+test('an admitted lighting result carries the model sample time, not the observation time', async () => {
+  const currentObservation = observation();
+  const sampledAt = currentObservation.observedAt - 2_000;
+  const evidence = await lightingConsistency.evaluate({
+    observation: currentObservation,
+    normalized: {
+      lightingConsistencyAnalysis: {
+        status: 'no_anomaly_detected',
+        observationId: currentObservation.observationId,
+        frameFingerprint: currentObservation.fingerprint,
+        sampledAt,
+        confidence: 0.4,
+        model: { name: 'test-lighting-model', version: '1.2.0' },
+      },
+    },
+  });
+
+  assert.equal(evidence.timestamp, sampledAt);
+  assert.equal(evidence.evidenceClass, 'probabilistic_negative');
+  assert.equal(evidence.freshnessMs, lightingConsistency.RESULT_FRESHNESS_MS);
+});
+
 test('rejects a lighting result bound to another frame', async () => {
   const currentObservation = observation();
   const evidence = await lightingConsistency.evaluate({

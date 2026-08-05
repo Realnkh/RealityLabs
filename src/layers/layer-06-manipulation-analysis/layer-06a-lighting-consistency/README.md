@@ -45,7 +45,32 @@ The worker result must include:
 Layer 2 adds `observationId`; model workers must not invent or independently
 trust that identifier.
 
+## Rejection paths
+
+Each check returns `insufficient` with `confidence: null` — never a verdict.
+
+| Condition | `result` |
+| --- | --- |
+| No model result supplied | `lighting_model_not_connected` |
+| `observationId` or `frameFingerprint` mismatch | `lighting_analysis_binding_failed` |
+| Older than 10s, **or carrying no `sampledAt`** | `lighting_analysis_stale` |
+| Applicable status without a finite confidence | `lighting_analysis_invalid` |
+
+A result with no sample time is treated as infinitely old rather than
+inheriting the observation's timestamp. Layer 10 admits evidence on
+`timestamp + freshnessMs`, so borrowing the observation time would manufacture
+freshness the model never claimed. Admitted evidence therefore carries the
+model's own `sampledAt`.
+
 The provider deliberately returns `insufficient` until a model is connected.
+
+## Training data
+
+Tooling for building a labelled lighting corpus lives in
+[`datasets/lighting-people/`](../../../../datasets/lighting-people/). It indexes
+subjects photographed under known illumination directions and generates
+splice-based composites labelled by the angular separation between the two
+light sources. No images are stored in this repository.
 
 ## Model-development framework
 
