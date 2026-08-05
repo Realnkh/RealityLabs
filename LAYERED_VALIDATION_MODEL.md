@@ -370,6 +370,42 @@ people, scenes, prompt groups, and exact generator versions across splits.
 Generator families excluded from training are required for validation and test
 evaluation because same-generator accuracy does not establish generalization.
 
+#### Layer 6D — Image Processing and Filter Characterization
+
+Characterizes the image-processing chain visible in a fingerprint-bound
+observation: tone mapping, colour grading, vignetting, skin smoothing,
+sharpening, geometric warping, recompression generations, and composited
+overlays. It exists because ordinary filters — the kind applied to most
+consumer social media — alter the exact measurements Layers 6A and 6B depend on.
+
+The tested signal is **processing that is not uniform across the observation**.
+Uniform global processing is ordinary and expected. A region whose processing
+signature differs from the surrounding scene is a compositing indicator, so this
+layer both narrows other tests and produces findings of its own.
+
+6D also supplies an **evaluability envelope** to Layers 6A and 6B. When blocking
+signatures exceed their threshold, the consumer returns `insufficient` rather
+than a verdict.
+
+The envelope must not become an evasion channel. Four properties are required:
+
+- the gate is derived from the processing profile alone and never reads the
+  consumer model's status or confidence;
+- it applies symmetrically to positive and negative results;
+- it downgrades to `insufficient`, never to `probabilistic_negative`, so "not
+  evaluated" and "tested, nothing found" stay distinct;
+- it fails open, so an absent, unbound, or stale profile cannot mute a provider.
+
+Like 6C, this layer is visual-only. Editor labels, EXIF, C2PA action assertions,
+and watermark APIs are Layer 3 signals; a platform-declared filter disclosure
+corroborating the visual profile at fusion is stronger than reading provenance
+here.
+
+Because the screen-aware companion samples rendered pixels, display scaling,
+colour management, and night-shift processing are present in every observation.
+Where content-path processing cannot be separated from the display path, that
+must be recorded as a limitation rather than assumed away.
+
 Image and video:
 
 - Spatial and frequency anomalies

@@ -66,7 +66,7 @@ function insufficientEvidence({
   });
 }
 
-async function evaluate({ observation, normalized }) {
+async function evaluate({ observation, normalized, processingEnvelope }) {
   const analysis = normalizeFacialMappingModelResult(
     normalized?.facialMappingAnalysis
   );
@@ -111,6 +111,42 @@ async function evaluate({ observation, normalized }) {
     });
   }
 
+  // Beauty filters reshape the same facial geometry this provider measures, so
+  // the envelope is read before the model status is classified and applies to
+  // positive and negative results alike.
+  const statusIsApplicable = [
+    FACIAL_MAPPING_STATUS.ANOMALY_DETECTED,
+    FACIAL_MAPPING_STATUS.NO_ANOMALY_DETECTED,
+  ].includes(analysis.status);
+
+  if (processingEnvelope && !processingEnvelope.evaluable && statusIsApplicable) {
+    return createEvidence({
+      observationId: observation.observationId,
+      layer: '6B',
+      claim: CLAIMS.MANIPULATION,
+      method: 'facial_mapping_consistency_model',
+      result: 'facial_mapping_analysis_out_of_processing_envelope',
+      evidenceClass: 'insufficient',
+      confidence: null,
+      scope: analysis.testedScope,
+      timestamp: analysis.sampledAt || observation.observedAt,
+      limitations: [
+        ...BASE_LIMITATIONS,
+        processingEnvelope.reason,
+        'The facial-mapping test was not evaluated on this observation; this is not a negative result.',
+        'Envelope thresholds are uncalibrated placeholders.',
+      ],
+      verifierVersion: analysis.model.version,
+      details: {
+        modelName: analysis.model.name,
+        providerStatus: 'out_of_processing_envelope',
+        blockingSignatures: processingEnvelope.blockingSignatures,
+        rawLandmarksRetained: false,
+        identityInferencePerformed: false,
+      },
+    });
+  }
+
   const classification = classificationFor(analysis.status);
   return createEvidence({
     observationId: observation.observationId,
@@ -134,6 +170,7 @@ async function evaluate({ observation, normalized }) {
       faces: analysis.faces,
       temporalWindow: analysis.temporalWindow,
       metrics: analysis.metrics,
+      processingEnvelopeStatus: processingEnvelope?.profileStatus || 'not_checked',
       rawLandmarksRetained: false,
       identityInferencePerformed: false,
     },

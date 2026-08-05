@@ -110,7 +110,79 @@ test('rejects a lighting result bound to another frame', async () => {
   assert.equal(evidence.confidence, null);
 });
 
-test('Layer 6 preserves telemetry, 6A, 6B, and 6C as separate evidence records', async () => {
+function closedEnvelope() {
+  return {
+    evaluable: false,
+    profileStatus: 'out_of_envelope',
+    blockingSignatures: [{ type: 'color_grading', magnitude: 0.62 }],
+    reason: 'Global colour grading was detected.',
+  };
+}
+
+function lightingAnalysis(overrides = {}) {
+  const current = observation();
+  return {
+    status: 'anomaly_detected',
+    observationId: current.observationId,
+    frameFingerprint: current.fingerprint,
+    sampledAt: current.observedAt,
+    confidence: 0.81,
+    testedScope: 'Visible image in POI 1',
+    model: { name: 'test-lighting-model', version: '1.2.0' },
+    findings: [],
+    ...overrides,
+  };
+}
+
+test('a closed processing envelope downgrades a lighting anomaly to insufficient', async () => {
+  const evidence = await lightingConsistency.evaluate({
+    observation: observation(),
+    normalized: { lightingConsistencyAnalysis: lightingAnalysis() },
+    processingEnvelope: closedEnvelope(),
+  });
+
+  assert.equal(evidence.result, 'lighting_analysis_out_of_processing_envelope');
+  assert.equal(evidence.evidenceClass, 'insufficient');
+  assert.equal(evidence.confidence, null);
+  assert.deepEqual(evidence.details.blockingSignatures, [
+    { type: 'color_grading', magnitude: 0.62 },
+  ]);
+});
+
+test('the envelope applies symmetrically to a negative lighting result', async () => {
+  const evidence = await lightingConsistency.evaluate({
+    observation: observation(),
+    normalized: {
+      lightingConsistencyAnalysis: lightingAnalysis({
+        status: 'no_anomaly_detected',
+        confidence: 0.74,
+      }),
+    },
+    processingEnvelope: closedEnvelope(),
+  });
+
+  assert.equal(evidence.result, 'lighting_analysis_out_of_processing_envelope');
+  assert.equal(evidence.evidenceClass, 'insufficient');
+});
+
+test('an open processing envelope leaves the lighting result untouched', async () => {
+  const evidence = await lightingConsistency.evaluate({
+    observation: observation(),
+    normalized: { lightingConsistencyAnalysis: lightingAnalysis() },
+    processingEnvelope: {
+      evaluable: true,
+      profileStatus: 'within_envelope',
+      blockingSignatures: [],
+      reason: null,
+    },
+  });
+
+  assert.equal(evidence.result, 'possible_illumination_inconsistency');
+  assert.equal(evidence.evidenceClass, 'probabilistic_positive');
+  assert.equal(evidence.details.processingEnvelopeStatus, 'within_envelope');
+});
+
+test('Layer 6 preserves telemetry, 6A, 6B, 6C, and 6D as separate evidence records', async () => {
   const evidence = await layer06.evaluate({
     observation: observation(),
     normalized: {
@@ -120,7 +192,7 @@ test('Layer 6 preserves telemetry, 6A, 6B, and 6C as separate evidence records',
     },
   });
 
-  assert.equal(evidence.length, 4);
+  assert.equal(evidence.length, 5);
   assert.deepEqual(
     evidence.map((record) => record.method),
     [
@@ -128,6 +200,7 @@ test('Layer 6 preserves telemetry, 6A, 6B, and 6C as separate evidence records',
       'lighting_consistency_model',
       'facial_mapping_consistency_model',
       'synthetic_media_detection_model',
+      'processing_profile_analyzer',
     ]
   );
 });

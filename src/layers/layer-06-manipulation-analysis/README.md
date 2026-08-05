@@ -13,6 +13,11 @@ Submodules may include:
 - **Layer 6C: Synthetic Media Detection** — evaluates learned signals associated
   with generated and generatively manipulated media without inspecting
   provenance markers or retaining raw pixels and embeddings
+- **Layer 6D: Image Processing and Filter Characterization** — characterizes the
+  visible processing chain (tone mapping, colour grading, smoothing, warping,
+  recompression, overlays), reports region-local processing as its own
+  probabilistic evidence, and supplies the evaluability envelope that 6A and 6B
+  consume
 - Image and video forensics
 - Audio and speaker forensics
 - Document and web-structure analysis
@@ -24,6 +29,13 @@ detected" never proves natural origin.
 
 Each submodule returns its own evidence record. Layer 6 does not average or
 silently combine provider scores; Layer 10 performs claim-level fusion.
+
+Layer 6 owns the processing envelope so that submodules never import one
+another. It calls `processingEnvelopeFor` once per consumer and injects the
+result through the shared provider context. A closed envelope downgrades an
+applicable 6A or 6B result to `insufficient` — never to a negative — and applies
+to positive and negative results alike, so it narrows scope rather than
+explaining a finding away.
 
 Layer 6C includes a dataset specification and manifest validator. It requires
 documented ML-training permission and prevents source media, derivation groups,

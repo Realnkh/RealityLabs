@@ -45,7 +45,7 @@ test('binds a local observation without overstating deeper claims', async () => 
   const manipulation = result.assessments.find(
     (assessment) => assessment.claim === 'manipulation'
   );
-  assert.equal(manipulation.evidenceIds.length, 4);
+  assert.equal(manipulation.evidenceIds.length, 5);
   assert.equal(result.response.action, 'continue_with_caution');
   assert.equal(result.response.receipt.rawFramesRetained, false);
 });
@@ -166,7 +166,7 @@ test('routes a fresh fingerprint-bound facial mapping result through Layer 6B', 
   );
 
   assert.equal(manipulation.status, 'suspicious');
-  assert.equal(manipulation.evidenceIds.length, 4);
+  assert.equal(manipulation.evidenceIds.length, 5);
 });
 
 test('routes a fresh fingerprint-bound synthetic-media result through Layer 6C', async () => {
@@ -208,5 +208,5 @@ test('routes a fresh fingerprint-bound synthetic-media result through Layer 6C',
   );
 
   assert.equal(manipulation.status, 'suspicious');
-  assert.equal(manipulation.evidenceIds.length, 4);
+  assert.equal(manipulation.evidenceIds.length, 5);
 });

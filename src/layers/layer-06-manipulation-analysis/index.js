@@ -6,6 +6,10 @@ const facialMappingConsistency = require(
 const syntheticMediaDetection = require(
   './layer-06c-synthetic-media-detection'
 );
+const processingProfile = require('./layer-06d-processing-profile');
+const {
+  processingEnvelopeFor,
+} = require('./layer-06d-processing-profile/model-result');
 
 async function evaluate(context) {
   const { observation, normalized } = context;
@@ -29,14 +33,31 @@ async function evaluate(context) {
     },
   });
 
-  const lightingEvidence = await lightingConsistency.evaluate(context);
-  const facialMappingEvidence = await facialMappingConsistency.evaluate(context);
+  // Layer 6 owns the envelope so that 6A and 6B never import 6D. Each envelope
+  // is derived from the profile alone and injected through the shared context.
+  const envelopeFor = (consumer) =>
+    processingEnvelopeFor({
+      profile: normalized?.processingProfileAnalysis,
+      observation,
+      consumer,
+    });
+
+  const lightingEvidence = await lightingConsistency.evaluate({
+    ...context,
+    processingEnvelope: envelopeFor('lighting_consistency'),
+  });
+  const facialMappingEvidence = await facialMappingConsistency.evaluate({
+    ...context,
+    processingEnvelope: envelopeFor('facial_mapping'),
+  });
   const syntheticMediaEvidence = await syntheticMediaDetection.evaluate(context);
+  const processingProfileEvidence = await processingProfile.evaluate(context);
   return [
     telemetryEvidence,
     lightingEvidence,
     facialMappingEvidence,
     syntheticMediaEvidence,
+    processingProfileEvidence,
   ];
 }
 

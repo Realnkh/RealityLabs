@@ -35,7 +35,7 @@ function classificationFor(status) {
   };
 }
 
-async function evaluate({ observation, normalized }) {
+async function evaluate({ observation, normalized, processingEnvelope }) {
   const analysis = normalizeLightingModelResult(
     normalized?.lightingConsistencyAnalysis
   );
@@ -87,6 +87,40 @@ async function evaluate({ observation, normalized }) {
     });
   }
 
+  // Layer 6 derives the envelope from the processing profile alone. It is read
+  // before the model status is classified and applies to positive and negative
+  // results alike, so it narrows scope rather than explaining a finding away.
+  const statusIsApplicable = [
+    LIGHTING_ANALYSIS_STATUS.ANOMALY_DETECTED,
+    LIGHTING_ANALYSIS_STATUS.NO_ANOMALY_DETECTED,
+  ].includes(analysis.status);
+
+  if (processingEnvelope && !processingEnvelope.evaluable && statusIsApplicable) {
+    return createEvidence({
+      observationId: observation.observationId,
+      layer: '6A',
+      claim: CLAIMS.MANIPULATION,
+      method: 'lighting_consistency_model',
+      result: 'lighting_analysis_out_of_processing_envelope',
+      evidenceClass: 'insufficient',
+      confidence: null,
+      scope: analysis.testedScope,
+      timestamp: analysis.sampledAt || observation.observedAt,
+      limitations: [
+        ...BASE_LIMITATIONS,
+        processingEnvelope.reason,
+        'The lighting test was not evaluated on this observation; this is not a negative result.',
+        'Envelope thresholds are uncalibrated placeholders.',
+      ],
+      verifierVersion: analysis.model.version,
+      details: {
+        modelName: analysis.model.name,
+        providerStatus: 'out_of_processing_envelope',
+        blockingSignatures: processingEnvelope.blockingSignatures,
+      },
+    });
+  }
+
   const classification = classificationFor(analysis.status);
   return createEvidence({
     observationId: observation.observationId,
@@ -107,6 +141,7 @@ async function evaluate({ observation, normalized }) {
       modelName: analysis.model.name,
       findings: analysis.findings,
       metrics: analysis.metrics,
+      processingEnvelopeStatus: processingEnvelope?.profileStatus || 'not_checked',
     },
   });
 }
