@@ -285,6 +285,16 @@ Images are 8-bit greyscale PNG, written by `png.js` — the repository has no
 runtime dependencies, so the four chunks are assembled over node's `zlib` rather
 than via an encoder.
 
+Verify the export with the trainer's own validator:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install "Pillow>=10,<13"
+.\.venv\Scripts\python.exe src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/training/validate_manifest.py --manifest datasets/lighting-people/images/trainset/lighting-manifest.csv
+```
+
+The current export passes: `Manifest valid: test=135, train=459, validation=162`.
+
 ### Masks are silhouettes, not bounding boxes
 
 This matters more than it looks. The trainer relights *inside* the mask and uses
