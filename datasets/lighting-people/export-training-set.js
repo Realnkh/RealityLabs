@@ -1,0 +1,269 @@
+#!/usr/bin/env node
+// Exports the indexed corpus in the form the Layer 6A trainer consumes.
+//
+// The trainer does not want pre-made composites. Its dataset loader takes an
+// authentic image plus a greyscale person mask and synthesises its own four
+// branches per sample (original, globally relit, locally relit, insufficient),
+// deriving the anomaly and mask targets from the relighting it applied. So the
+// job here is to emit well-lit authentic frames, a mask marking subject against
+// context, and the manifest columns validate_manifest.py requires.
+//
+// The composites from build-composites.js remain useful as a held-out
+// evaluation set with known ground-truth separation angles, which is something
+// the trainer's own augmentation cannot provide.
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { readPgm } = require('./pgm');
+const { encodeGreyscalePng } = require('./png');
+const { detectSubjectRegion } = require('./region-detect');
+const { assignSplits, findSubjectLeakage } = require('./split');
+
+const USAGE = `Export Layer 6A trainer-ready images, masks, and manifest.
+
+Usage:
+  node datasets/lighting-people/export-training-set.js --manifest <file> --out <dir> [options]
+
+Options:
+  --manifest <file>      Manifest from build-manifest.js (required)
+  --out <dir>            Output root (required)
+  --images <dir>         Image root; defaults to the manifest's directory
+  --per-group <n>        Frames exported per subject-pose (default 4)
+  --max-azimuth <deg>    Skip frames beyond this |azimuth| (default 45)
+  --max-elevation <deg>  Skip frames beyond this |elevation| (default 45)
+  --min-subject-mean <n> Skip frames whose subject region is darker than this
+                         mean luminance, 0-255 (default 40)
+  --detect-frames <n>    Frames sampled for region detection (default 12)
+  --seed <n>             Split seed (default 1)
+  --help
+
+Extreme light directions leave much of the subject in shadow; those frames are
+poor authentic inputs because the trainer relights them further. The azimuth,
+elevation, and brightness gates exclude them.
+`;
+
+function parseArgs(argv) {
+  const flags = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') return { help: true };
+    if (!arg.startsWith('--')) continue;
+    const key = arg.slice(2);
+    const next = argv[i + 1];
+    if (next && !next.startsWith('--')) {
+      flags[key] = next;
+      i += 1;
+    } else {
+      flags[key] = true;
+    }
+  }
+  return flags;
+}
+
+// White inside the subject region, black outside. validate_manifest.py rejects
+// a mask that is entirely one or the other, so both must be present.
+function maskFor(region, width, height) {
+  const x = Math.round(region.x * width);
+  const y = Math.round(region.y * height);
+  const w = Math.round(region.width * width);
+  const h = Math.round(region.height * height);
+  const pixels = new Uint8Array(width * height);
+
+  for (let row = y; row < Math.min(height, y + h); row += 1) {
+    pixels.fill(255, row * width + x, row * width + Math.min(width, x + w));
+  }
+  return pixels;
+}
+
+function meanInsideMask(image, mask) {
+  let total = 0;
+  let count = 0;
+  for (let i = 0; i < mask.length; i += 1) {
+    if (mask[i] >= 128) {
+      total += image.pixels[i];
+      count += 1;
+    }
+  }
+  return count === 0 ? 0 : total / count;
+}
+
+function csvEscape(value) {
+  const text = String(value ?? '');
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function main() {
+  const flags = parseArgs(process.argv.slice(2));
+  if (flags.help) {
+    process.stdout.write(USAGE);
+    return;
+  }
+  if (!flags.manifest || !flags.out) {
+    process.stderr.write('Both --manifest and --out are required.\n\n' + USAGE);
+    process.exitCode = 2;
+    return;
+  }
+
+  const manifestPath = path.resolve(flags.manifest);
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const imagesRoot = flags.images ? path.resolve(flags.images) : path.dirname(manifestPath);
+  const outDir = path.resolve(flags.out);
+
+  const perGroup = Number(flags['per-group'] ?? 4);
+  const maxAzimuth = Number(flags['max-azimuth'] ?? 45);
+  const maxElevation = Number(flags['max-elevation'] ?? 45);
+  const minSubjectMean = Number(flags['min-subject-mean'] ?? 40);
+  const detectFrames = Number(flags['detect-frames'] ?? 12);
+
+  const groups = new Map();
+  for (const image of manifest.images) {
+    if (!Number.isFinite(image.lighting?.azimuthDeg)) continue;
+    const key = `${image.subjectId}::${image.pose ?? 'none'}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(image);
+  }
+
+  const candidates = [];
+  const skipped = [];
+
+  for (const [key, images] of [...groups.entries()].sort()) {
+    const sorted = [...images].sort((a, b) =>
+      a.relativePath.localeCompare(b.relativePath)
+    );
+
+    const frames = sorted
+      .slice(0, detectFrames)
+      .map((i) => readPgm(fs.readFileSync(path.join(imagesRoot, i.relativePath))));
+    const region = detectSubjectRegion(frames);
+    if (!region) {
+      skipped.push({ group: key, reason: 'no subject region detected' });
+      continue;
+    }
+
+    // Prefer the most frontal directions: least shadowed, so the trainer's own
+    // relighting starts from an evenly lit subject.
+    const wellLit = sorted
+      .filter(
+        (i) =>
+          Math.abs(i.lighting.azimuthDeg) <= maxAzimuth &&
+          Math.abs(i.lighting.elevationDeg) <= maxElevation
+      )
+      .sort(
+        (a, b) =>
+          Math.hypot(a.lighting.azimuthDeg, a.lighting.elevationDeg) -
+          Math.hypot(b.lighting.azimuthDeg, b.lighting.elevationDeg)
+      );
+
+    if (wellLit.length === 0) {
+      skipped.push({ group: key, reason: 'no frame within the angle gates' });
+      continue;
+    }
+
+    let taken = 0;
+    for (const record of wellLit) {
+      if (taken >= perGroup) break;
+      const image = readPgm(fs.readFileSync(path.join(imagesRoot, record.relativePath)));
+      const mask = maskFor(region, image.width, image.height);
+      const subjectMean = meanInsideMask(image, mask);
+      if (subjectMean < minSubjectMean) {
+        skipped.push({
+          group: key,
+          reason: `subject region too dark (mean ${subjectMean.toFixed(1)})`,
+        });
+        continue;
+      }
+      candidates.push({ record, image, mask, region, subjectMean });
+      taken += 1;
+    }
+  }
+
+  if (candidates.length === 0) {
+    process.stderr.write('No frames passed the export gates.\n');
+    process.exitCode = 1;
+    return;
+  }
+
+  const split = assignSplits(
+    candidates.map((c) => ({ subjectId: c.record.subjectId, label: 'authentic' })),
+    { seed: flags.seed ? Number(flags.seed) : undefined }
+  );
+  const leaked = findSubjectLeakage(split.samples);
+  if (leaked.length > 0) {
+    process.stderr.write(`Subject leakage: ${JSON.stringify(leaked)}\n`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const rows = [];
+  for (let i = 0; i < candidates.length; i += 1) {
+    const { record, image, mask } = candidates[i];
+    const assignedSplit = split.samples[i].split;
+    const stem = path
+      .basename(record.relativePath)
+      .replace(/\.[^.]+$/, '')
+      .replace(/[^A-Za-z0-9_-]/g, '_');
+
+    const imageDir = path.join(outDir, 'images', assignedSplit);
+    const maskDir = path.join(outDir, 'masks', assignedSplit);
+    fs.mkdirSync(imageDir, { recursive: true });
+    fs.mkdirSync(maskDir, { recursive: true });
+
+    fs.writeFileSync(
+      path.join(imageDir, `${stem}.png`),
+      encodeGreyscalePng({ width: image.width, height: image.height, pixels: image.pixels })
+    );
+    fs.writeFileSync(
+      path.join(maskDir, `${stem}.png`),
+      encodeGreyscalePng({ width: image.width, height: image.height, pixels: mask })
+    );
+
+    rows.push({
+      image_path: `images/${assignedSplit}/${stem}.png`,
+      mask_path: `masks/${assignedSplit}/${stem}.png`,
+      split: assignedSplit,
+      person_id: record.subjectId,
+      // Pose is the capture geometry; keeping it in scene_id stops the same
+      // framing appearing in two splits, which the validator also checks.
+      scene_id: `${record.subjectId}-${record.pose ?? 'none'}`,
+      source_id: manifest.source?.datasetId ?? 'unknown',
+      license: manifest.source?.license ?? 'unspecified',
+    });
+  }
+
+  const columns = [
+    'image_path',
+    'mask_path',
+    'split',
+    'person_id',
+    'scene_id',
+    'source_id',
+    'license',
+  ];
+  const csv = [
+    columns.join(','),
+    ...rows.map((row) => columns.map((c) => csvEscape(row[c])).join(',')),
+  ].join('\n');
+  fs.writeFileSync(path.join(outDir, 'lighting-manifest.csv'), `${csv}\n`);
+
+  const counts = rows.reduce((acc, r) => {
+    acc[r.split] = (acc[r.split] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  process.stdout.write(
+    `Exported      : ${rows.length} image/mask pairs\n`
+      + `  train       : ${counts.train ?? 0}\n`
+      + `  validation  : ${counts.validation ?? 0}\n`
+      + `  test        : ${counts.test ?? 0}\n`
+      + `Subjects      : ${split.summary.subjects.train.length} train, `
+      + `${split.summary.subjects.validation.length} validation, `
+      + `${split.summary.subjects.test.length} test\n`
+      + `Skipped       : ${skipped.length}\n`
+      + `Manifest      : ${path.join(outDir, 'lighting-manifest.csv')}\n`
+  );
+}
+
+if (require.main === module) main();
+
+module.exports = { parseArgs, maskFor, meanInsideMask, csvEscape };

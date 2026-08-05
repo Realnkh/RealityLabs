@@ -260,6 +260,44 @@ source paths with their lighting, and a sha256 of the emitted image. The source
 manifest's license string is copied in, so the terms travel with the derived
 corpus as well as the original.
 
+## Exporting for the Layer 6A trainer
+
+The trainer at
+[`layer-06a-lighting-consistency/training/`](../../src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/training/)
+does **not** consume the composites. Its `dataset.py` takes an authentic image
+plus a greyscale person mask and synthesises its own four branches per sample —
+original, globally relit, locally relit, insufficient — deriving the anomaly and
+mask targets from the relighting it applied. Supplying pre-made composites would
+mean relighting already-relit frames.
+
+`export-training-set.js` emits what it actually reads:
+
+```bash
+node datasets/lighting-people/export-training-set.js \
+  --manifest ./datasets/lighting-people/images/yale-b/manifest.json \
+  --out ./datasets/lighting-people/images/trainset \
+  --per-group 3
+```
+
+Output is `images/<split>/*.png`, `masks/<split>/*.png`, and
+`lighting-manifest.csv` with the seven columns `validate_manifest.py` requires.
+Masks are white inside the detected subject region and black outside, since the
+validator rejects a mask that is entirely one or the other. Images are 8-bit
+greyscale PNG, written by `png.js` — the repository has no runtime dependencies,
+so the four chunks are assembled over node's `zlib` rather than via an encoder.
+
+`person_id` is the subject and `scene_id` is subject-plus-pose, so neither a
+person nor a capture geometry can span two splits; the validator checks both.
+
+Extreme light directions leave much of the subject in shadow, and those frames
+make poor authentic inputs because the trainer relights them further. Frames are
+gated on `--max-azimuth`, `--max-elevation`, and a minimum mean luminance
+measured *inside the mask*, then ordered most-frontal-first.
+
+The composites stay useful as a held-out evaluation set: they carry a
+ground-truth separation angle per sample, which the trainer's own augmentation
+cannot provide.
+
 ## Relationship to the running pipeline
 
 This dataset feeds model development only. It is not read at runtime. Layer 6A
