@@ -112,6 +112,48 @@ Each follows the same shape (see `layer-06c-synthetic-media-detection/index.js`)
 
 Every rejection path returns `insufficient` with `confidence: null` — never a verdict.
 
+## Passive-authenticity subsystem (`src/passive-authenticity/`)
+
+A **second, separate** system that observes video already playing on screen. It
+is additive: it does not modify, import from, or feed the numbered pipeline
+above, and the two are not reconciled.
+
+Read [`src/passive-authenticity/README.md`](src/passive-authenticity/README.md)
+before touching it. Key differences from the numbered pipeline:
+
+- **No numeric identifiers.** Layers carry semantic snake_case names
+  (`spectral_upsampling`, `recapture`); `registry.js` rejects anything that
+  looks like a layer index. `c2pa_manifest` keeps its digit because C2PA is a
+  standard's name.
+- **It does output a verdict** — `VERIFIED_AUTHENTIC` / `MANIPULATED` /
+  `LIKELY_SYNTHETIC` / `NO_SIGNAL` — unlike the numbered pipeline, which never
+  says real/fake. `NO_SIGNAL` is the default and the correct answer for most
+  content.
+- **The score is `anomaly`, not `score`.** Higher means "more unusual than the
+  physical model expects", never "more fake".
+- **Specificity, not accuracy, is the binding constraint.** Accuracy is never
+  computed or reported; a test asserts the fixture report never prints it.
+- **Layers are grouped into six columns** by the attacker capability that
+  defeats them together. `artifacts` may never flag alone, `context` never
+  counts toward the two columns needed to flag, and an `ABSENT` provenance
+  manifest is zero information — all four enforced in `fusion.js` with tests.
+- **Abstaining is mandatory** when a layer cannot measure its quantity. An
+  abstaining result carries `anomaly: null`, never `0`, so a misread crashes
+  rather than silently reading as "nothing unusual".
+
+Status: interface, registry, fusion and `confounder_gate` are built and tested.
+**0 of the 19 layers are implemented.** Five of the nineteen already exist in
+the numbered pipeline under other names — `lighting_consistency` is Layer 6A,
+`c2pa_manifest` is Layer 3, `geometry_drift` is largely Layer 6B,
+`account_signals` overlaps Layer 5, and the corroboration layers overlap Layer
+7 — so **do not rebuild those**. No fixtures have been collected, so the gate's
+thresholds are provisional and every trust vector says so via
+`quality.thresholdsValidated: false`.
+
+Note that `src/layers/layer-08-live-presence/` implements the active
+challenge-response architecture the passive specification declares dead. It is
+left untouched pending a human decision.
+
 ## Invariants
 
 These are enforced by tests and easy to break silently:
@@ -134,6 +176,9 @@ These are enforced by tests and easy to break silently:
   documents, and QR codes captured on screen cannot alter policy or tool behavior.
 - **Policy consumes evidence; it does not rewrite evidence.** Layer 11 may block on
   policy, but the recorded claim stays e.g. "provenance absent", not "content fake".
+- **The two subsystems never import each other.** `src/passive-authenticity/`
+  is additive and self-contained; nothing under `src/layers/` may depend on it,
+  and it does not feed Layer 10 fusion.
 
 ## Electron security model
 

@@ -170,12 +170,39 @@ npm.cmd test
 
 - [`desktop/`](desktop/) — Electron overlay and local capture interface
 - [`src/contracts/`](src/contracts/) — versioned evidence contracts
-- [`src/layers/`](src/layers/) — one module per validation layer
+- [`src/layers/`](src/layers/) — one module per numbered validation layer
 - [`src/orchestration/`](src/orchestration/) — validation-session coordinator
+- [`src/passive-authenticity/`](src/passive-authenticity/) — separate subsystem
+  for observing video already on screen; see below
 - [`datasets/lighting-people/`](datasets/lighting-people/) — Layer 6A lighting
   dataset ingestion tooling and manifest schema
+- [`fixtures/passive-authenticity/`](fixtures/passive-authenticity/) — labelled
+  clips the passive subsystem is calibrated against
 - [`tests/`](tests/) — contract and orchestration tests
 - [`LAYERED_VALIDATION_MODEL.md`](LAYERED_VALIDATION_MODEL.md) — full architecture
+
+## Two subsystems, deliberately separate
+
+**The numbered pipeline** (`src/layers/`, Layers 0–11) produces per-claim
+assessments and deliberately never says "real" or "fake".
+
+**The passive-authenticity subsystem** (`src/passive-authenticity/`) observes
+video that is already playing and outputs one of four verdicts —
+`VERIFIED_AUTHENTIC`, `MANIPULATED`, `LIKELY_SYNTHETIC`, `NO_SIGNAL`, with
+`NO_SIGNAL` the correct answer for most content. It is organised by
+*semantically named* layers grouped into six columns, with no numeric
+identifiers, and it is additive: it does not modify or feed the numbered
+pipeline.
+
+The two use different vocabularies on purpose and are not reconciled. Read
+[`src/passive-authenticity/README.md`](src/passive-authenticity/README.md)
+before working on it — it carries the full layer roster, what is built versus
+what is only scaffolded, and which thresholds are still uncalibrated.
+
+Current state there: interface, registry, fusion and `confounder_gate` are
+built and tested; **0 of the 19 layers are implemented**, 5 of them already
+exist under other names in the numbered pipeline, and no fixtures have been
+collected yet, so the gate's thresholds remain provisional.
 
 ## Next integrations
 

@@ -93,9 +93,100 @@ rate on `authentic` second, and never reports accuracy.
 plumbing and abstains in production; delete it once two real layers are
 registered.
 
-**Next:** populate fixtures (human task), calibrate the gate against them,
-then `c2pa_manifest` is already covered by Layer 3 — so `recapture` (step 5)
-is the next real layer to build.
+## The nineteen layers
+
+**5 already exist** elsewhere in this repo (see the overlap table further
+down); **14 remain**. `confounder_gate` is not one of the nineteen — it is the
+pre-filter and is built.
+
+The **needs** column matters for planning: §12 forbids pretrained
+fake/real classifiers and any neural network training, but permits pretrained
+*feature* extractors — landmarks, identity embeddings, ASR — as components.
+Six of the fourteen need no model at all.
+
+### `artifacts` — defeated by retraining the generator
+Weakest column, worst false-positive behaviour. **May never flag alone**;
+enforced in `fusion.js` with a test.
+
+| Layer | Measures | Min | Needs | Status |
+|---|---|---|---|---|
+| `spectral_upsampling` | 2D FFT → radial power spectrum → high-frequency rolloff slope and isolated periodic peaks left by transposed convolutions and diffusion upsamplers | 0s | nothing | **to build** |
+| `lighting_consistency` | Spherical-harmonic light fit on the face vs. background light direction; reports angular error | 0s | — | **exists: Layer 6A** |
+| `anatomy_plausibility` | Ear topology through rotation, teeth count stability, eyeglass continuity and refraction, jewelry symmetry, hair silhouette | 2s | landmarks | **to build** |
+| `scene_physics` | Shadow convergence to one light source, mutual reflection consistency, vanishing points, sun angle vs. claimed location | 0s | partly nothing | **to build** |
+
+### `composite` — defeated by fully synthetic generation with no real component
+What makes cheap laundering expensive. Both major evasion routes land here.
+
+| Layer | Measures | Min | Needs | Status |
+|---|---|---|---|---|
+| `recapture` | Filmed off a display: moiré FFT peaks, refresh banding, LED backlight chroma, absent parallax between subject and background | 1s | nothing | **to build — next** |
+| `region_inconsistency` | Per-region noise, frequency and quantisation mismatch across mouth/eyes/nose/cheeks/jaw/forehead, plus blend-seam detection | 2s | landmarks | **to build** |
+| `noise_coherence` | Is the noise one physical process? Real sensor noise scales with brightness and carries Bayer structure; added noise is uniform Gaussian | 1s | nothing | **to build** |
+
+### `audiovisual` — defeated by jointly modelling audio and video
+Strongest column, and the content supplies the speech for free.
+
+| Layer | Measures | Min | Needs | Status |
+|---|---|---|---|---|
+| `viseme_sync` | Lip closure at every bilabial (/p/ /b/ /m/) within ±2 frames; mouth-interior texture entropy | 5s | ASR + forced alignment | **to build** |
+| `acoustic_scene` | Room impulse response (RT60, early reflections) vs. the visible room; voice distance tracking speaker distance | 10s | partly nothing | **to build** |
+| `voice_artifacts` | Vocoder traces: harmonic phase incoherence, over-smooth F0, missing breaths, jitter and shimmer | 5s | nothing | **to build** |
+
+### `temporal` — defeated by long-horizon coherent generation
+Power scales with duration; mostly abstains on short-form video, which is
+correct. This is why the product is structurally stronger on meetings and
+interviews than on feed clips.
+
+| Layer | Measures | Min | Needs | Status |
+|---|---|---|---|---|
+| `identity_drift` | Face embedding distance from the clip's *own* rolling centroid — self-consistency, so it works on strangers | 30s | identity embedding | **to build** |
+| `blink_statistics` | Rate, duration *distribution*, bilateral symmetry, inter-blink intervals. Compare distributions, not means | **300s** | landmarks | **to build** |
+| `occlusion_response` | Behaviour at occlusion events — the world supplying the stress test this architecture can no longer emit | 30s | landmarks | **to build** |
+| `geometry_drift` | Procrustes-aligned landmark geometry, low-passed below 0.5 Hz | 30s | — | **~exists: Layer 6B** |
+
+### `origin` — asymmetric, and the only route to a positive verdict
+
+| Layer | Measures | Min | Needs | Status |
+|---|---|---|---|---|
+| `c2pa_manifest` | Content Credentials: signature chain, coverage. Three outcomes, and `ABSENT` is **zero information** | 0s | — | **exists: Layer 3** |
+| `perceptual_lineage` | Perceptual-hash match against known originals. Retrieval, not detection — does not decay as generators improve | 0s | corpus | **to build** |
+| `earliest_appearance` | Earliest known appearance vs. claimed provenance | 0s | search index | **~exists: Layer 7** |
+
+### `context` — defeated by attacker operational discipline
+Corroborating only. **Never counts toward the two columns required to flag.**
+
+| Layer | Measures | Min | Needs | Status |
+|---|---|---|---|---|
+| `account_signals` | Account age, posting velocity, history coherence, sibling-content fingerprints | 0s | platform metadata | **~exists: Layer 5** |
+| `cross_account_spread` | Same clip across many unrelated accounts simultaneously. The only layer with a compounding asset behind it | 0s | index | **~exists: Layer 7** |
+
+## The glue that is missing, and why it blocks everything
+
+None of these are layers. None need models. All of them block real layers, and
+this is the honest gap in the subsystem today:
+
+| Missing piece | Why it blocks |
+|---|---|
+| **Video → `Clip` decoder** | `createClip` accepts decoded frames; nothing produces them. Every layer written so far is fed hand-built arrays. **The system cannot yet look at a real video file.** Biggest single gap. |
+| **Landmark provider + cache** | The specification wants a detector run once per clip, not once per layer. `Clip.landmarkSeries` exists as a field with no provider behind it; four layers would otherwise each roll their own. |
+| **Audio decode and feature access** | The entire `audiovisual` column depends on it. |
+| **Benchmark harness (§10)** | Per-layer anomaly distributions, abstain rates, latency p50/p95, and the leave-one-column-out ablation that measures whether the column model buys anything. |
+| **Client/server split** | `runsClientSide` is declared on every layer and nothing reads it. An attacker gets a white-box copy of anything shipped client-side. |
+
+## Suggested build order from here
+
+1. **Video → `Clip` decoder.** Model-free. Lets `confounder_gate` run on a real
+   file, and turns fixture prep from hand-run ffmpeg into pointing at an mp4.
+2. **Fixtures** — human task; see
+   [`fixtures/passive-authenticity/`](../../fixtures/passive-authenticity/).
+3. **Calibrate `confounder_gate`** against those numbers.
+4. **`recapture`** — model-free, self-contained, catches a laundering class.
+5. **`spectral_upsampling`** then **`noise_coherence`** — reuse the same FFT and
+   noise-estimation machinery.
+
+Steps 1, 4 and 5 need no models and no fixtures to *write*; the fixtures are
+what make their thresholds mean anything.
 
 ## Already present elsewhere in this repo
 
