@@ -134,6 +134,112 @@ subject lit from one direction into a scene lit from another produces a
 into its own matching condition produces a **labelled negative**. Without those
 labels there is nothing to calibrate the model's confidence against.
 
+## Building labelled composites
+
+`build-composites.js` turns the indexed corpus into labelled training samples.
+
+```bash
+node datasets/lighting-people/build-composites.js \
+  --manifest ./datasets/lighting-people/images/yale-b/manifest.json \
+  --out ./datasets/lighting-people/images/composites \
+  --per-group 2
+```
+
+Pairs are drawn within a single subject **and** pose, so identity, expression,
+head pose, camera, and framing are all held fixed and the only thing that
+changes is the direction of the light.
+
+### Both classes are spliced, deliberately
+
+A corpus whose positives are spliced and whose negatives are untouched
+originals teaches a model to find seams, not lighting. It scores near-perfectly
+in evaluation and fails on real manipulated media, where the attacker blends
+well.
+
+So every sample here is a genuine splice through the same code path with the
+same feathering. The classes differ only in the angular separation between the
+two light sources:
+
+- `lighting_consistent` — separation ≤ 35° (`--consistent-max`)
+- `lighting_inconsistent` — separation ≥ 75° (`--inconsistent-min`)
+
+Separation is recorded per sample in degrees, so model confidence can be
+calibrated against severity rather than against a bare boolean. Counts are
+balanced per class **within each subject-pose group**, so neither class is
+predictable from group identity.
+
+### Each base frame carries both labels
+
+Sampling the two classes independently was the obvious approach and it leaked
+badly. Because only certain light directions have close neighbours, the frames
+eligible for a consistent pair were a distinct subset — measured on a
+1008-sample corpus, the base frame's own illumination predicted the label
+**88.9%** of the time and the donor's **92.8%**. A model could have scored ~90%
+by recognising absolute illumination while never comparing a region against its
+surroundings.
+
+Each base is now spliced twice, once with a near donor and once with a far one,
+so base identity and base illumination are uninformative by construction. That
+drives base leakage to exactly 50%, and every base carries one sample per class.
+
+### Donor leakage is bounded by the rig, not by the code
+
+Fixing the base exposed the deeper constraint. Only **20 of Yale B's 64**
+directions have a neighbour within 15°: the rig clusters tightly near the
+frontal axis and thins out further away. At a narrow consistency threshold the
+near-donor and far-donor sets are therefore disjoint, and the donor's own
+direction alone determines the label. Measured:
+
+| `--consistent-max` | donor leakage |
+| --- | --- |
+| 15° | 100.0% |
+| 25° | 70.3% |
+| 35° | 63.4% |
+| 45° | 59.8% |
+
+Increasing the sample count does not help — leakage was identical at every
+`--per-group` from 2 to 64, because it is a property of the light geometry.
+Widening the consistent band lowers leakage but narrows the semantic gap
+between the classes, so the defaults sit at 35°/75°: a 40° gap at 63% rather
+than 100% leakage. Raise `--consistent-max` to trade separation for
+independence.
+
+**This is a real limitation of the corpus.** A model trained here can reach
+roughly 63% by reading the pasted region's absolute light direction alone, so
+that figure — not 50% — is the floor a result must beat before it demonstrates
+any actual reasoning about consistency. Every run records its achieved leakage
+in `labels.json` under `leakage`, and prints it on completion.
+
+Separation is measured as the true angle between light directions on the
+sphere, not as a difference of azimuths. Two sources at azimuth −130° and +130°
+are 260° apart in azimuth but nearly coincident when both sit near the pole;
+`light-direction.js` converts to unit vectors first.
+
+### The region is detected, not assumed
+
+This distribution ships no face landmarks — the `.info` sidecars are
+capture-order lists, not coordinates — and framing is **not** consistent across
+subjects. Measuring the inter-lighting variance centroid over ten subjects gave
+a mean of (0.48, 0.62) with standard deviation (0.11, 0.13), and `yaleB11` sits
+at (0.18, 0.39). A single hard-coded face box would miss some subjects
+entirely.
+
+`region-detect.js` therefore derives the region per subject-pose from
+inter-frame variance: the dome light sweeps the subject, so the subject varies
+far more than static background. Pass `--region x,y,w,h` to override with a
+fixed box.
+
+If you need face-aligned crops rather than full scenes, the `CroppedYale`
+distribution is the one to obtain; this tooling indexes the uncropped set.
+
+### Output
+
+`labels.json` records, per sample: the label, separation in degrees, the region
+used, the feather width, the fraction of the region that actually changed, both
+source paths with their lighting, and a sha256 of the emitted image. The source
+manifest's license string is copied in, so the terms travel with the derived
+corpus as well as the original.
+
 ## Relationship to the running pipeline
 
 This dataset feeds model development only. It is not read at runtime. Layer 6A
