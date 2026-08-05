@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm test)",
+      "Bash(npm test *)",
+      "Bash(npm.cmd test)",
+      "Bash(npm.cmd test *)",
+      "Bash(npm run check)",
+      "Bash(npm.cmd run check)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/test-on-js-edit.js",
+            "timeout": 130,
+            "statusMessage": "Running tests..."
+          }
+        ]
+      }
+    ]
+  }
+}

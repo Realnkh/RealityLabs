@@ -30,6 +30,12 @@ async function evaluate({ request, observation }) {
             observationId: observation.observationId,
           }
         : null,
+      syntheticMediaAnalysis: request.syntheticMediaAnalysis
+        ? {
+            ...request.syntheticMediaAnalysis,
+            observationId: observation.observationId,
+          }
+        : null,
       rawFrameTransferredToMainProcess: false,
       rawFrameRetained: false,
     },

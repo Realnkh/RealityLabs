@@ -31,8 +31,9 @@ orchestration -> contracts
 - The orchestrator decides which layers run and in what order.
 - A layer may be skipped when it does not apply or evidence is unavailable.
 - A layer may contain independently evaluated subproviders, such as Layer 6A
-  lighting consistency; the orchestrator flattens their evidence records before
-  Layer 10 fusion.
+  lighting consistency, Layer 6B facial mapping consistency, and Layer 6C
+  synthetic-media detection; the orchestrator flattens their evidence records
+  before Layer 10 fusion.
 - Platform-specific capture and external providers remain behind adapters.
 - Policy decisions consume evidence; they do not rewrite evidence.
 - Every result preserves scope, uncertainty, provenance, and limitations.

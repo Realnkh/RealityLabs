@@ -1,0 +1,33 @@
+{
+  "datasetVersion": "pilot-001",
+  "generatedAt": "2026-07-31",
+  "sampleCount": 288,
+  "mediaBytes": 103460798,
+  "splitLabelCounts": {
+    "test:authentic": 48,
+    "test:synthetic": 48,
+    "train:authentic": 48,
+    "train:synthetic": 48,
+    "validation:authentic": 48,
+    "validation:synthetic": 48
+  },
+  "generatorFamilyCounts": {
+    "amused": 48,
+    "stable-diffusion-v1": 48,
+    "tiny-sd-distilled": 48
+  },
+  "licenseCounts": {
+    "CC BY 2.0": 138,
+    "CC BY 3.0": 1,
+    "CreativeML-OpenRAIL-M": 96,
+    "OpenRAIL++": 48,
+    "Public domain": 5
+  },
+  "missingMedia": [],
+  "commercialReleaseApproved": false,
+  "limitations": [
+    "The pilot contains authentic and fully synthetic still images only.",
+    "No face-swap, reenactment, inpainting, video-temporal, or audio examples are included.",
+    "Source terms and model provenance require review before commercial checkpoint release."
+  ]
+}

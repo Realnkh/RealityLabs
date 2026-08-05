@@ -1,0 +1,47 @@
+{
+  "datasetVersion": "pilot-001",
+  "imageSize": 512,
+  "authenticPerSplit": 48,
+  "minimumAuthenticDimension": 640,
+  "maximumDownloadBytes": 15728640,
+  "openImagesMetadataUrl": "https://storage.googleapis.com/openimages/2018_04/validation/validation-images-with-rotation.csv",
+  "openImagesObjectUrl": "https://open-images-dataset.s3.amazonaws.com/validation/{image_id}.jpg",
+  "syntheticModels": [
+    {
+      "id": "stable-diffusion-v1-5/stable-diffusion-v1-5",
+      "revision": "451f4fe16113bff5a5d2269ed5ad43b0592e9a14",
+      "split": "train",
+      "family": "stable-diffusion-v1",
+      "version": "stable-diffusion-v1-5",
+      "license": "CreativeML-OpenRAIL-M",
+      "targetCount": 48,
+      "steps": 24,
+      "guidanceScale": 7.0,
+      "cpuOffload": false
+    },
+    {
+      "id": "amused/amused-512",
+      "revision": "6f3f309ba188a08e347bff9691a0ac791817ca97",
+      "split": "validation",
+      "family": "amused",
+      "version": "amused-512",
+      "license": "OpenRAIL++",
+      "targetCount": 48,
+      "steps": 12,
+      "guidanceScale": 10.0,
+      "cpuOffload": false
+    },
+    {
+      "id": "segmind/tiny-sd",
+      "revision": "3d25de3e8d5aacf94ce91176f204e6d11d120315",
+      "split": "test",
+      "family": "tiny-sd-distilled",
+      "version": "tiny-sd",
+      "license": "CreativeML-OpenRAIL-M",
+      "targetCount": 48,
+      "steps": 20,
+      "guidanceScale": 7.0,
+      "cpuOffload": false
+    }
+  ]
+}

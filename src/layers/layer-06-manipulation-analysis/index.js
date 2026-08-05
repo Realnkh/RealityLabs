@@ -3,6 +3,9 @@ const lightingConsistency = require('./layer-06a-lighting-consistency');
 const facialMappingConsistency = require(
   './layer-06b-facial-mapping-consistency'
 );
+const syntheticMediaDetection = require(
+  './layer-06c-synthetic-media-detection'
+);
 
 async function evaluate(context) {
   const { observation, normalized } = context;
@@ -28,7 +31,13 @@ async function evaluate(context) {
 
   const lightingEvidence = await lightingConsistency.evaluate(context);
   const facialMappingEvidence = await facialMappingConsistency.evaluate(context);
-  return [telemetryEvidence, lightingEvidence, facialMappingEvidence];
+  const syntheticMediaEvidence = await syntheticMediaDetection.evaluate(context);
+  return [
+    telemetryEvidence,
+    lightingEvidence,
+    facialMappingEvidence,
+    syntheticMediaEvidence,
+  ];
 }
 
 module.exports = { evaluate };

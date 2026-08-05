@@ -19,6 +19,10 @@ architecture in this repository.
 - Layer 6B facial-mapping consistency provider contract and evidence pipeline
 - Layer 5 claimed-source parsing of capture labels with a confusable-brand
   lookalike heuristic
+- Layer 6C synthetic-media detection contract, dataset gate, and evidence pipeline
+- Layer 7 context-corroboration contract and source-chain evidence pipeline
+- Layer 10 evidence fusion that binds, expires, and explains admitted evidence
+- Layer 11 bound, expiring, optionally signed validation receipts
 - One implementation module per validation layer
 - Claim-based results that preserve unresolved and not-applicable states
 - No raw-frame retention
@@ -28,8 +32,9 @@ The MVP does **not** yet claim to detect deepfakes. Provenance, OCR, contextual
 corroboration, verified source identity, and trained forensic vision models are
 deliberately reported as unresolved until those systems are connected. Layer 5
 parses claimed source labels locally, but identity remains claimed-only until
-platform adapters are connected. Layers 6A and 6B define and validate model
-results, but trained lighting and facial landmark models are not bundled yet.
+platform adapters are connected. Layers 6A, 6B, 6C, and 7 define and validate
+provider results, but trained vision models and external corroboration adapters
+are not bundled yet.
 
 ## Layer 6A: Lighting and Shadow Consistency
 
@@ -80,6 +85,44 @@ perform facial recognition or retain reusable biometric templates. The provider
 contract, binding checks, evidence routing, and tests are implemented.
 Connecting a local detector and temporal landmark model remains future work.
 
+## Layer 6C: Synthetic Media Detection
+
+Layer 6C is a separate supervised forensic provider for learned signals
+associated with fully generated images, face swaps, reenactment, inpainting,
+and other generative edits. It does not inspect provenance metadata or
+watermarks; those belong to Layer 3.
+
+The provider accepts only a sanitized, fingerprint-bound local model result.
+Raw pixels, model embeddings, and patch tensors stay inside the renderer
+worker. Applicable results require confidence, and stale or incorrectly bound
+results are rejected. A negative result means only that the tested model found
+no learned synthetic-media signal; it never proves authenticity.
+
+The provider contract, Layer 2 and Layer 6 routing, runtime post-processing,
+tests, dataset specification, training/evaluation/calibration scaffold, ONNX
+export, manifest example, and split-leakage validator are implemented. Start with
+[`DATASET_SPECIFICATION.md`](src/layers/layer-06-manipulation-analysis/layer-06c-synthetic-media-detection/DATASET_SPECIFICATION.md)
+before collecting data. A trained checkpoint and local inference worker remain
+future work.
+
+## Layer 7: Context and Independent Corroboration
+
+Layer 7 evaluates whether visible captions and factual claims agree with
+independent evidence. It creates a separate evidence record for each tested
+claim and distinguishes authoritative records, independent reporting,
+single-source checks, and heuristics.
+
+The contract retains only bounded claim summaries, SHA-256 claim digests, and
+sanitized citation metadata. Captured page content, excerpts, DOM, provider
+responses, credentials, and OCR buffers are excluded. Repeated publications
+with one upstream `sourceChainId` count as one independent source.
+
+The contract, desktop sanitization, observation/frame binding, freshness
+checks, source-chain deduplication, evidence routing, provider specification,
+and tests are implemented. OCR, reverse search, fact-check, archive,
+time/location, and primary-record adapters remain future work. See
+[`PROVIDER_INTEGRATION.md`](src/layers/layer-07-context-corroboration/PROVIDER_INTEGRATION.md).
+
 ## Run locally
 
 Requirements:
@@ -118,7 +161,8 @@ npm.cmd test
 - The monitoring state is visible in both expanded and collapsed modes.
 - Frame pixels remain inside the sandboxed renderer in this MVP.
 - Only a downsampled fingerprint, aggregate visual measurements, scoped POI
-  metadata, and sanitized model findings cross into the main process.
+  metadata, sanitized model findings, and bounded context citations cross into
+  the main process.
 - Raw frames are not written to disk or retained by the validation pipeline.
 - The window asks Windows to exclude the overlay itself from screen capture.
 
@@ -140,7 +184,7 @@ The intended order is:
 1. OCR and DOM-aware browser adapter
 2. C2PA provenance validation
 3. URL, publisher, and source-identity checks
-4. Contextual corroboration and reverse matching
-5. Connect and evaluate the Layer 6A lighting model and Layer 6B local facial
-   detector/temporal landmark tracker
+4. Connect contextual corroboration and reverse-matching adapters to Layer 7
+5. Connect and evaluate the Layer 6A lighting model, Layer 6B local facial
+   detector/temporal landmark tracker, and Layer 6C synthetic-media detector
 6. Meeting and enterprise policy integrations
