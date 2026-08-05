@@ -13,7 +13,10 @@ const {
   withDefaults,
   DEFAULTS,
 } = require('../../datasets/lighting-people/pair-plan');
-const { detectSubjectRegion } = require('../../datasets/lighting-people/region-detect');
+const {
+  detectSubjectRegion,
+  pixelVariance,
+} = require('../../datasets/lighting-people/region-detect');
 const {
   featureLeakage,
   summarizeLeakage,
@@ -411,6 +414,25 @@ test('region detection finds the area that varies across frames', () => {
   assert.ok(region.y >= 0.13 && region.y <= 0.25, `y=${region.y}`);
   assert.ok(region.width >= 0.3 && region.width <= 0.55, `width=${region.width}`);
   assert.ok(region.x + region.width <= 1 && region.y + region.height <= 1);
+});
+
+// Computing pixel variance is the costliest step of the export, and it was
+// being run once by region detection and again by the caller for segmentation.
+test('region detection accepts precomputed variance and agrees with computing it', () => {
+  const build = (value) =>
+    frame(40, 40, (x, y) => (x >= 12 && x < 28 && y >= 8 && y < 24 ? value : 90));
+  const frames = [build(20), build(120), build(210), build(60)];
+
+  const fresh = detectSubjectRegion(frames);
+  const shared = detectSubjectRegion(frames, { precomputed: pixelVariance(frames) });
+
+  assert.deepEqual(shared, fresh);
+
+  // With variance supplied, the frame list is no longer required.
+  assert.deepEqual(
+    detectSubjectRegion([], { precomputed: pixelVariance(frames) }),
+    fresh
+  );
 });
 
 test('region detection returns null when nothing varies', () => {

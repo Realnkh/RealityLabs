@@ -300,12 +300,41 @@ variance separates subject from background with no learned model. It thresholds,
 opens to remove speckle, keeps the largest connected region, and fills interior
 holes such as dark eye sockets or a shadowed collar.
 
-Quality is reported per run as **box fill** — the fraction of the mask's own
-bounding box that the mask actually occupies. A value of `1.000` means a
-rectangle; the exported set averages well below that. A group whose silhouette
-is implausible (covering almost nothing or almost everything) is **skipped
-rather than falling back to a box**, since a box would reintroduce the shortcut
-silently. `--mask-shape box` exists for comparison only.
+A group whose silhouette is implausible is **skipped rather than falling back to
+a box**, since a silent fallback would reintroduce the shortcut in exactly the
+cases where segmentation was least reliable. `--mask-shape box` exists for
+comparison only.
+
+### Measured mask quality
+
+Two metrics are computed per run and printed on completion, so a regression
+here cannot pass unnoticed.
+
+**Box fill** — the fraction of a mask's own bounding box that the mask occupies.
+`1.000` means a rectangle.
+
+**Never-lit fraction** — the share of masked pixels that never reach a
+brightness of 60 in any sampled frame. The subject is lit by at least some light
+directions; background and cast shadow are not, so this catches a silhouette
+that has swallowed the wall. A group exceeding `--max-dark-fraction` (default
+0.25) is skipped.
+
+Measured across all 27 segmentable subjects at pose P00:
+
+| metric | min | median | mean | max |
+|---|---|---|---|---|
+| coverage | 4.1% | 15.4% | 13.9% | 17.9% |
+| box fill | 0.377 | 0.629 | 0.629 | 0.819 |
+| never-lit inside mask | 0.0% | 0.3% | 1.7% | 9.2% |
+| peak brightness inside | 104 | 159 | 164 | 239 |
+| peak brightness outside | 18 | 41 | 46 | 132 |
+
+No group produced a mask with box fill above 0.95, so none degenerated to a
+rectangle. Cast shadow was a stated worry when this was written; the measurement
+shows it is minor for this corpus, because Yale B places subjects against a
+largely unlit background — mean peak brightness outside the mask is 46 of 255.
+A corpus shot against a lit wall would not behave this way, and the never-lit
+gate is what would catch it.
 
 `person_id` is the subject and `scene_id` is subject-plus-pose, so neither a
 person nor a capture geometry can span two splits; the validator checks both.

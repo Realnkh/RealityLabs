@@ -54,12 +54,17 @@ function quantile(sortedValues, fraction) {
   return sortedValues[index];
 }
 
+// `options.precomputed` accepts a pixelVariance() result so a caller that also
+// needs the variance for segmentation does not pay for it twice. Computing it
+// is the most expensive step in the export, and it was previously run once here
+// and once again by the caller.
 function detectSubjectRegion(frames, options = {}) {
-  if (!Array.isArray(frames) || frames.length < 2) {
+  const precomputed = options.precomputed;
+  if (!precomputed && (!Array.isArray(frames) || frames.length < 2)) {
     throw new Error('Region detection needs at least two frames');
   }
   const config = { ...DEFAULTS, ...options };
-  const { variance, width, height } = pixelVariance(frames);
+  const { variance, width, height } = precomputed ?? pixelVariance(frames);
 
   let peak = 0;
   for (let i = 0; i < variance.length; i += 1) {

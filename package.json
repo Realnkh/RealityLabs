@@ -8,8 +8,10 @@
     "start": "electron .",
     "dev": "electron .",
     "test": "node --test",
-    "check": "node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/app/renderer.js && node --check datasets/lighting-people/build-manifest.js && node --test",
-    "dataset:manifest": "node datasets/lighting-people/build-manifest.js"
+    "check": "node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/app/renderer.js && node --check src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/runtime/postprocess.js && node --check src/layers/layer-06-manipulation-analysis/layer-06b-facial-mapping-consistency/runtime/postprocess.js && node --check src/layers/layer-06-manipulation-analysis/layer-06c-synthetic-media-detection/runtime/postprocess.js && node --check datasets/lighting-people/build-manifest.js && node --check datasets/lighting-people/build-composites.js && node --check datasets/lighting-people/export-training-set.js && node --test",
+    "dataset:manifest": "node datasets/lighting-people/build-manifest.js",
+    "dataset:composites": "node datasets/lighting-people/build-composites.js",
+    "dataset:export": "node datasets/lighting-people/export-training-set.js"
   },
   "devDependencies": {
     "electron": "43.2.0"

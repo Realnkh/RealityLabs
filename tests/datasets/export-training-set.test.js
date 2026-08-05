@@ -10,6 +10,7 @@ const {
 const {
   maskFor,
   meanInsideMask,
+  darkFractionInside,
   csvEscape,
   parseArgs,
 } = require('../../datasets/lighting-people/export-training-set');
@@ -114,6 +115,38 @@ test('subject brightness is measured only inside the mask', () => {
 
   assert.equal(meanInsideMask(image, mask), 200);
   assert.equal(meanInsideMask(image, new Uint8Array(width * height)), 0);
+});
+
+// A masked pixel never lit in any frame is background or cast shadow that the
+// variance threshold swallowed, not subject.
+test('never-lit fraction distinguishes a real silhouette from a swallowed wall', () => {
+  const width = 4;
+  const height = 2;
+  const mask = Uint8Array.from([255, 255, 255, 255, 0, 0, 0, 0]);
+
+  // Subject: each masked pixel is bright in at least one frame.
+  const lit = [
+    { pixels: Uint8Array.from([200, 10, 200, 10, 0, 0, 0, 0]) },
+    { pixels: Uint8Array.from([10, 200, 10, 200, 0, 0, 0, 0]) },
+  ];
+  assert.equal(darkFractionInside(lit, mask), 0);
+
+  // Wall in shadow: masked pixels never reach the threshold.
+  const dark = [
+    { pixels: Uint8Array.from([20, 20, 20, 20, 0, 0, 0, 0]) },
+    { pixels: Uint8Array.from([30, 30, 30, 30, 0, 0, 0, 0]) },
+  ];
+  assert.equal(darkFractionInside(dark, mask), 1);
+
+  // Half swallowed.
+  const mixed = [{ pixels: Uint8Array.from([200, 200, 5, 5, 0, 0, 0, 0]) }];
+  assert.equal(darkFractionInside(mixed, mask), 0.5);
+});
+
+test('never-lit fraction handles an empty mask and no frames', () => {
+  const mask = new Uint8Array(8);
+  assert.equal(darkFractionInside([{ pixels: new Uint8Array(8) }], mask), 1);
+  assert.equal(darkFractionInside([], mask), 0);
 });
 
 test('CSV escaping protects commas, quotes, and newlines', () => {

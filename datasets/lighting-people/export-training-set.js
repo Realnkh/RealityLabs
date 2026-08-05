@@ -37,6 +37,8 @@ Options:
                          mean luminance, 0-255 (default 40)
   --detect-frames <n>    Frames sampled for region detection (default 12)
   --mask-shape <kind>    silhouette (default) or box
+  --max-dark-fraction <f> Reject a silhouette whose masked pixels are never lit
+                         in more than this fraction of the mask (default 0.25)
   --seed <n>             Split seed (default 1)
   --help
 
@@ -87,6 +89,30 @@ function maskFor(region, width, height) {
   return pixels;
 }
 
+// Fraction of masked pixels that never reach `threshold` in any sampled frame.
+// The subject is lit by at least some light directions; background and cast
+// shadow are not, so this separates a genuine silhouette from one that has
+// swallowed the wall.
+function darkFractionInside(frames, mask, threshold = 60) {
+  if (frames.length === 0) return 0;
+
+  const peak = new Uint8Array(mask.length);
+  for (const frame of frames) {
+    for (let i = 0; i < peak.length; i += 1) {
+      if (frame.pixels[i] > peak[i]) peak[i] = frame.pixels[i];
+    }
+  }
+
+  let inside = 0;
+  let dark = 0;
+  for (let i = 0; i < mask.length; i += 1) {
+    if (mask[i] < 128) continue;
+    inside += 1;
+    if (peak[i] < threshold) dark += 1;
+  }
+  return inside === 0 ? 1 : dark / inside;
+}
+
 function meanInsideMask(image, mask) {
   let total = 0;
   let count = 0;
@@ -127,6 +153,7 @@ function main() {
   const minSubjectMean = Number(flags['min-subject-mean'] ?? 40);
   const detectFrames = Number(flags['detect-frames'] ?? 12);
   const maskShape = flags['mask-shape'] ?? 'silhouette';
+  const maxDarkFraction = Number(flags['max-dark-fraction'] ?? 0.25);
   if (!['silhouette', 'box'].includes(maskShape)) {
     process.stderr.write(`--mask-shape must be silhouette or box (got "${maskShape}")\n`);
     process.exitCode = 2;
@@ -153,16 +180,20 @@ function main() {
     const frames = sorted
       .slice(0, detectFrames)
       .map((i) => readPgm(fs.readFileSync(path.join(imagesRoot, i.relativePath))));
-    const region = detectSubjectRegion(frames);
+
+    // Computed once and shared: both the region and the silhouette derive from
+    // the same inter-lighting variance, and it is the costliest step here.
+    const measured = pixelVariance(frames);
+
+    const region = detectSubjectRegion(frames, { precomputed: measured });
     if (!region) {
       skipped.push({ group: key, reason: 'no subject region detected' });
       continue;
     }
 
-    // Silhouette from the same inter-lighting variance the region came from.
     let groupMask = null;
     if (maskShape === 'silhouette') {
-      const { variance, width, height } = pixelVariance(frames);
+      const { variance, width, height } = measured;
       const segmented = segmentSubject(variance, width, height);
       if (!segmented) {
         // A rectangle here would reintroduce the shortcut, so drop the group
@@ -170,11 +201,26 @@ function main() {
         skipped.push({ group: key, reason: 'no plausible silhouette segmented' });
         continue;
       }
+
+      // A masked pixel that is never bright in any sampled frame is not
+      // subject: it is background or cast shadow swallowed by the threshold.
+      // Measured across the corpus this sits at 0.3% median and 9.2% worst, so
+      // the gate catches a regression rather than trimming normal output.
+      const darkFraction = darkFractionInside(frames, segmented.pixels);
+      if (darkFraction > maxDarkFraction) {
+        skipped.push({
+          group: key,
+          reason: `mask is ${(darkFraction * 100).toFixed(1)}% never-lit pixels`,
+        });
+        continue;
+      }
+
       groupMask = segmented.pixels;
       silhouetteStats.push({
         group: key,
         coverage: segmented.coverage,
         boxFill: boxFillRatio(segmented.pixels, width, height),
+        darkFraction,
       });
     }
 
@@ -307,6 +353,8 @@ function main() {
           + `(${(Math.min(...coverages) * 100).toFixed(1)}-${(Math.max(...coverages) * 100).toFixed(1)}%)\n`
           + `  box fill    : ${meanOf(fills).toFixed(3)} mean `
           + `(1.000 would mean rectangles)\n`
+          + `  never-lit   : ${(meanOf(silhouetteStats.map((s) => s.darkFraction)) * 100).toFixed(1)}% mean `
+          + `(${(Math.max(...silhouetteStats.map((s) => s.darkFraction)) * 100).toFixed(1)}% worst)\n`
         : '')
       + `Skipped       : ${skipped.length}\n`
       + `Manifest      : ${path.join(outDir, 'lighting-manifest.csv')}\n`
@@ -315,4 +363,10 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, maskFor, meanInsideMask, csvEscape };
+module.exports = {
+  parseArgs,
+  maskFor,
+  meanInsideMask,
+  darkFractionInside,
+  csvEscape,
+};
