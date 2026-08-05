@@ -67,3 +67,15 @@ confidence.
 Until a local face-landmark model is connected, the provider returns
 `insufficient`.
 
+## Runtime boundary
+
+[`runtime/postprocess.js`](runtime/) runs inside the renderer beside the
+landmark tracker and turns raw face tracks into the sanitized result this
+provider accepts. Landmark coordinates, aligned shapes, and the mean face shape
+are computed there and dropped; only counts, normalized bounds, and metrics in
+`[0, 1]` cross into the main process. A test walks the returned object and fails
+on anything coordinate-shaped, so the guarantee is checked rather than assumed.
+
+Geometry is compared after generalized Procrustes alignment so that head turns,
+leaning toward the camera, and rotation do not register as topology breaks.
+

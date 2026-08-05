@@ -1,0 +1,234 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const {
+  postprocessFacialMappingOutputs,
+  centerAndScale,
+  alignedResidual,
+  consistencyFrom,
+} = require(
+  '../../src/layers/layer-06-manipulation-analysis/layer-06b-facial-mapping-consistency/runtime/postprocess'
+);
+const {
+  normalizeFacialMappingModelResult,
+} = require(
+  '../../src/layers/layer-06-manipulation-analysis/layer-06b-facial-mapping-consistency/model-result'
+);
+
+const FINGERPRINT = 'f'.repeat(64);
+
+// A ring of points standing in for a face outline. Rotating, scaling, and
+// translating it must not register as a geometry change.
+function ring(count, radius = 0.1, cx = 0.5, cy = 0.5, rotation = 0) {
+  return Array.from({ length: count }, (_, i) => {
+    const angle = rotation + (i / count) * Math.PI * 2;
+    return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
+  });
+}
+
+function track(frames, overrides = {}) {
+  return {
+    faceTrackId: 'face-1',
+    expectedFrameCount: frames.length,
+    frames: frames.map((landmarks) => ({
+      landmarks,
+      visibleFraction: 0.95,
+      detectionConfidence: 0.9,
+    })),
+    ...overrides,
+  };
+}
+
+function run(tracks, options = {}) {
+  return postprocessFacialMappingOutputs({
+    tracks,
+    frameFingerprint: FINGERPRINT,
+    sampledAt: 1_784_832_000_000,
+    ...options,
+  });
+}
+
+// Landmark coordinates and any mean face shape are biometric. The module exists
+// to reduce them to scalars, so this walks the whole output and fails on
+// anything coordinate-shaped that is not one of the four declared bounds keys.
+test('output carries no raw landmark coordinates anywhere', () => {
+  const frames = Array.from({ length: 8 }, (_, i) => ring(24, 0.1, 0.5, 0.5, i * 0.02));
+  const result = run([track(frames)]);
+
+  const BOUNDS_KEYS = new Set(['x', 'y', 'width', 'height']);
+  const offenders = [];
+
+  function walk(node, path) {
+    if (Array.isArray(node)) {
+      node.forEach((item, i) => walk(item, `${path}[${i}]`));
+      return;
+    }
+    if (!node || typeof node !== 'object') return;
+
+    const keys = Object.keys(node);
+    const looksLikePoint =
+      keys.includes('x') && keys.includes('y') && !keys.includes('width');
+    if (looksLikePoint) offenders.push(path);
+
+    const strayCoordKeys = keys.filter(
+      (k) => /^(landmarks?|points?|coords?|shape|template|embedding|descriptor)$/i.test(k)
+    );
+    for (const k of strayCoordKeys) offenders.push(`${path}.${k}`);
+
+    for (const key of keys) {
+      if (BOUNDS_KEYS.has(key) && keys.length === 4) continue;
+      walk(node[key], `${path}.${key}`);
+    }
+  }
+
+  walk(result, 'result');
+  assert.deepEqual(offenders, [], `landmark-shaped data escaped at: ${offenders}`);
+
+  // The declared bounds are still present, so the walk was not vacuous.
+  assert.ok(result.faces.length > 0);
+  assert.ok(Number.isFinite(result.faces[0].bounds.x));
+});
+
+test('rigid motion is not reported as a geometry anomaly', () => {
+  // Same shape, rotated and moved and scaled every frame.
+  const frames = Array.from({ length: 10 }, (_, i) =>
+    ring(24, 0.08 + i * 0.004, 0.4 + i * 0.01, 0.45 + i * 0.005, i * 0.15)
+  );
+
+  const result = run([track(frames)]);
+
+  assert.equal(result.status, 'no_anomaly_detected');
+  assert.ok(
+    result.metrics.landmarkTopologyConsistency > 0.9,
+    `topology should stay high under rigid motion, got ${result.metrics.landmarkTopologyConsistency}`
+  );
+});
+
+test('a mid-sequence geometry break is detected', () => {
+  const stable = Array.from({ length: 6 }, () => ring(24));
+  // Half the ring collapses inward: topology changes, not just pose.
+  const broken = Array.from({ length: 6 }, () =>
+    ring(24).map((point, i) =>
+      i % 2 === 0 ? point : { x: 0.5 + (point.x - 0.5) * 0.3, y: 0.5 + (point.y - 0.5) * 0.3 }
+    )
+  );
+
+  const result = run([track([...stable, ...broken])]);
+
+  assert.equal(result.status, 'anomaly_detected');
+  assert.ok(result.confidence > 0);
+  assert.ok(
+    result.metrics.landmarkTopologyConsistency < 0.9,
+    `expected reduced topology consistency, got ${result.metrics.landmarkTopologyConsistency}`
+  );
+});
+
+test('too few frames or landmarks yields insufficient, never a verdict', () => {
+  const oneFrame = run([track([ring(24)])]);
+  assert.equal(oneFrame.status, 'insufficient');
+  assert.equal(oneFrame.confidence, null);
+
+  const twoPoints = run([track([ring(2), ring(2)])]);
+  assert.equal(twoPoints.status, 'insufficient');
+  assert.equal(twoPoints.confidence, null);
+
+  const none = run([]);
+  assert.equal(none.status, 'insufficient');
+  assert.equal(none.confidence, null);
+});
+
+test('heavy occlusion or a broken track yields insufficient', () => {
+  const frames = Array.from({ length: 8 }, () => ring(24));
+  const occluded = run([
+    {
+      faceTrackId: 'face-1',
+      expectedFrameCount: 40, // tracked in only 8 of 40 frames
+      frames: frames.map((landmarks) => ({
+        landmarks,
+        visibleFraction: 0.15,
+        detectionConfidence: 0.4,
+      })),
+    },
+  ]);
+
+  assert.equal(occluded.status, 'insufficient');
+  assert.equal(occluded.confidence, null);
+  // Metrics still travel so a reviewer can see why it was withheld.
+  assert.ok(Number.isFinite(occluded.metrics.evidenceSufficiency));
+  assert.ok(occluded.faces.length > 0);
+});
+
+test('degenerate coincident landmarks do not divide by zero', () => {
+  const flat = Array.from({ length: 6 }, () =>
+    Array.from({ length: 12 }, () => ({ x: 0.5, y: 0.5 }))
+  );
+
+  const result = run([track(flat)]);
+
+  assert.equal(result.status, 'insufficient');
+  assert.equal(result.confidence, null);
+  for (const value of Object.values(result.metrics)) {
+    assert.ok(value === null || Number.isFinite(value), `metric was ${value}`);
+  }
+});
+
+test('the result survives the provider normalizer unchanged in shape', () => {
+  const frames = Array.from({ length: 8 }, (_, i) => ring(24, 0.1, 0.5, 0.5, i * 0.02));
+  const raw = run([track(frames)], { sequenceFingerprint: 's'.repeat(64) });
+
+  const normalized = normalizeFacialMappingModelResult(raw);
+
+  assert.equal(normalized.status, raw.status);
+  assert.equal(normalized.frameFingerprint, FINGERPRINT);
+  assert.equal(normalized.confidence, raw.confidence);
+  assert.equal(normalized.faces.length, raw.faces.length);
+  assert.ok(normalized.metrics.landmarkTopologyConsistency >= 0);
+  assert.ok(normalized.metrics.landmarkTopologyConsistency <= 1);
+});
+
+test('every emitted metric and confidence sits within [0, 1]', () => {
+  const cases = [
+    Array.from({ length: 10 }, (_, i) => ring(24, 0.1, 0.5, 0.5, i * 0.3)),
+    Array.from({ length: 10 }, (_, i) => ring(24, 0.05 + i * 0.02)),
+    [...Array.from({ length: 5 }, () => ring(16)), ...Array.from({ length: 5 }, () => ring(16, 0.3))],
+  ];
+
+  for (const frames of cases) {
+    const result = run([track(frames)]);
+    if (result.confidence !== null) {
+      assert.ok(result.confidence >= 0 && result.confidence <= 1);
+    }
+    for (const [key, value] of Object.entries(result.metrics)) {
+      if (value === null) continue;
+      assert.ok(value >= 0 && value <= 1, `${key} out of range: ${value}`);
+    }
+  }
+});
+
+test('bounds stay inside the frame', () => {
+  // Landmarks pushed past the edges must still yield in-frame bounds.
+  const frames = Array.from({ length: 6 }, () =>
+    ring(20, 0.9, 0.5, 0.5).map((p) => ({ x: p.x, y: p.y }))
+  );
+
+  const result = run([track(frames)]);
+  for (const face of result.faces) {
+    if (!face.bounds) continue;
+    assert.ok(face.bounds.x >= 0 && face.bounds.y >= 0);
+    assert.ok(face.bounds.x + face.bounds.width <= 1.0001);
+    assert.ok(face.bounds.y + face.bounds.height <= 1.0001);
+  }
+});
+
+test('geometry helpers behave', () => {
+  assert.equal(centerAndScale([{ x: 1, y: 1 }, { x: 1, y: 1 }]), null);
+
+  const a = ring(12);
+  const b = ring(12, 0.1, 0.5, 0.5, 0.9);
+  const residual = alignedResidual(centerAndScale(a), centerAndScale(b));
+  assert.ok(residual < 1e-6, `rotation should align away, residual ${residual}`);
+
+  assert.equal(consistencyFrom(0, 0.08), 1);
+  assert.ok(consistencyFrom(0.08, 0.08) - 0.5 < 1e-9);
+  assert.equal(consistencyFrom(Number.NaN, 0.08), null);
+});
