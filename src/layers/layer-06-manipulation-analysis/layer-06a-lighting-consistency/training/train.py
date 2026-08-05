@@ -65,7 +65,10 @@ def run_epoch(model, loader, criterion, device, optimizer=None):
                 optimizer.step()
 
         for name in totals:
-            totals[name] += float(losses[name])
+            # detach() before float(): these tensors still carry requires_grad
+            # outside the grad block, and converting one to a scalar directly
+            # makes PyTorch warn on every batch. The logged value is identical.
+            totals[name] += float(losses[name].detach())
 
     return {name: value / len(loader) for name, value in totals.items()}
 
