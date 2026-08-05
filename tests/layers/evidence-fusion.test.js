@@ -19,6 +19,10 @@ function evidence(overrides = {}) {
     method: 'test_method',
     result: 'test_result',
     evidenceClass: 'insufficient',
+    // Fusion withholds a probabilistic record that carries no confidence, so
+    // the baseline record supplies one. Tests exercising that exclusion pass
+    // `confidence: null` explicitly.
+    confidence: 0.5,
     scope: 'test scope',
     timestamp: NOW,
     freshnessMs: 10_000,
@@ -223,6 +227,81 @@ test('records probabilistic disagreement only across independent sources', async
     'probabilistic_results_disagree'
   );
   assert.equal(sameSource.contradictions.length, 0);
+});
+
+// Status is existence-based, so a probabilistic record with no confidence would
+// otherwise carry a claim to a verdict while saying nothing about how sure the
+// model was.
+test('withholds probabilistic evidence that carries no confidence', async () => {
+  const items = [
+    evidence({ evidenceClass: 'probabilistic_positive', confidence: null }),
+  ];
+
+  const manipulation = assessmentFor(await fuse(items), CLAIMS.MANIPULATION);
+
+  assert.equal(manipulation.evidenceIds.length, 0);
+  assert.equal(manipulation.excludedEvidence.length, 1);
+  assert.equal(
+    manipulation.excludedEvidence[0].reason,
+    'incoherent_confidence'
+  );
+  assert.equal(manipulation.status, 'unresolved');
+  assert.equal(manipulation.basis, 'all_evidence_excluded');
+});
+
+test('withholds a probabilistic negative with a non-finite confidence', async () => {
+  for (const confidence of [null, undefined, Number.NaN]) {
+    const items = [
+      evidence({ evidenceClass: 'probabilistic_negative', confidence }),
+    ];
+    const manipulation = assessmentFor(await fuse(items), CLAIMS.MANIPULATION);
+
+    assert.equal(
+      manipulation.excludedEvidence[0]?.reason,
+      'incoherent_confidence',
+      `confidence ${String(confidence)} should be withheld`
+    );
+  }
+});
+
+// A hash either matched or it did not; no confidence is meaningful there.
+test('determinate evidence is admitted without a confidence', async () => {
+  const items = [
+    evidence({
+      claim: CLAIMS.INTEGRITY,
+      evidenceClass: 'determinate_positive',
+      confidence: null,
+    }),
+  ];
+
+  const integrity = assessmentFor(await fuse(items), CLAIMS.INTEGRITY);
+
+  assert.equal(integrity.excludedEvidence.length, 0);
+  assert.equal(integrity.evidenceIds.length, 1);
+});
+
+test('insufficient and out_of_scope evidence is admitted without a confidence', async () => {
+  for (const evidenceClass of ['insufficient', 'out_of_scope']) {
+    const items = [evidence({ evidenceClass, confidence: null })];
+    const manipulation = assessmentFor(await fuse(items), CLAIMS.MANIPULATION);
+
+    assert.equal(
+      manipulation.excludedEvidence.length,
+      0,
+      `${evidenceClass} should not be withheld for lacking confidence`
+    );
+  }
+});
+
+test('a confidence of zero is a real value and stays admitted', async () => {
+  const items = [
+    evidence({ evidenceClass: 'probabilistic_negative', confidence: 0 }),
+  ];
+
+  const manipulation = assessmentFor(await fuse(items), CLAIMS.MANIPULATION);
+
+  assert.equal(manipulation.excludedEvidence.length, 0);
+  assert.equal(manipulation.evidenceIds.length, 1);
 });
 
 test('reports the highest assurance level among contributing evidence', async () => {

@@ -62,10 +62,17 @@ Absent evidence (`insufficient`) and a negative test result
 
 ### Decision plane (Layers 10–11)
 
-Layer 10 admits evidence only when it is bound to the observation being assessed
-and still fresh (`timestamp + freshnessMs`). Rejected records are recorded in the
-assessment's `excludedEvidence` with a reason — never downweighted, never silently
-dropped. Providers check their own bindings; fusion re-checks at the boundary.
+Layer 10 admits evidence only when it is bound to the observation being assessed,
+still fresh (`timestamp + freshnessMs`), and internally coherent — a
+`probabilistic_positive`/`probabilistic_negative` record must carry a finite
+`confidence`, since status is existence-based and such a record would otherwise
+carry a claim to a verdict while saying nothing about how sure the model was.
+Determinate classes are exempt: a hash either matched or it did not. Rejected
+records are recorded in the assessment's `excludedEvidence` with a reason
+(`observation_binding_mismatch`, `expired`, `incoherent_confidence`) — never
+downweighted, never silently dropped. Providers check their own bindings and
+confidence; fusion re-checks at the boundary because a provider may be new,
+third-party, or wrong.
 
 An assessment carries `status` **and** `basis`. `status` uses the spec's verdict
 vocabulary, which has no term for "tested and not found", so a negative result

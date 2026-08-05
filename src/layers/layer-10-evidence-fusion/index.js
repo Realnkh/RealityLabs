@@ -36,9 +36,26 @@ function isExpired(item, now) {
   );
 }
 
-// Evidence must belong to the observation being assessed and must not have
-// expired. A record failing either check is withheld and recorded, never
-// downweighted and never silently dropped.
+// A probabilistic claim without a confidence is not a weak result, it is an
+// unreadable one. Status is existence-based, so admitting such a record would
+// let it carry a claim to a verdict while saying nothing about how sure the
+// model was. Determinate classes are exempt: a hash either matched or it did
+// not, and no confidence is meaningful.
+const PROBABILISTIC_CLASSES = new Set([
+  EVIDENCE_CLASS.PROBABILISTIC_POSITIVE,
+  EVIDENCE_CLASS.PROBABILISTIC_NEGATIVE,
+]);
+
+function hasIncoherentConfidence(item) {
+  return (
+    PROBABILISTIC_CLASSES.has(item.evidenceClass) &&
+    !Number.isFinite(item.confidence)
+  );
+}
+
+// Evidence must belong to the observation being assessed, must not have
+// expired, and must be internally coherent. A record failing any check is
+// withheld and recorded, never downweighted and never silently dropped.
 function partitionEvidence(evidence, observation, now) {
   const usable = [];
   const excluded = [];
@@ -57,6 +74,14 @@ function partitionEvidence(evidence, observation, now) {
         evidenceId: item.evidenceId,
         claim: item.claim,
         reason: EXCLUSION_REASON.EXPIRED,
+      });
+      continue;
+    }
+    if (hasIncoherentConfidence(item)) {
+      excluded.push({
+        evidenceId: item.evidenceId,
+        claim: item.claim,
+        reason: EXCLUSION_REASON.INCOHERENT_CONFIDENCE,
       });
       continue;
     }

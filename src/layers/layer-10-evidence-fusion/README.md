@@ -15,12 +15,24 @@ Do not expose an unexplained universal "percent real" score.
 
 ## Admission rules
 
-Evidence is admitted to fusion only when it is bound to the observation being
-assessed (`observationId` must match) and is still fresh
-(`timestamp + freshnessMs`). A record failing either check is **withheld and
-recorded** in `excludedEvidence` with a reason — never downweighted, and never
-silently dropped. Each provider validates its own binding; Layer 10 re-checks at
-the fusion boundary so no unbound record can reach a verdict.
+Evidence is admitted to fusion only when it passes all three checks:
+
+| check | exclusion reason |
+|---|---|
+| bound to the observation being assessed (`observationId` must match) | `observation_binding_mismatch` |
+| still fresh (`timestamp + freshnessMs`) | `expired` |
+| internally coherent — a probabilistic class carries a finite `confidence` | `incoherent_confidence` |
+
+A record failing any check is **withheld and recorded** in `excludedEvidence`
+with its reason — never downweighted, and never silently dropped. Each provider
+validates its own binding and confidence; Layer 10 re-checks at the fusion
+boundary so no unbound, expired, or unreadable record can reach a verdict.
+
+The coherence check exists because status is existence-based: a
+`probabilistic_positive` carrying no confidence would otherwise push a claim to
+a verdict while saying nothing about how sure the model was. Determinate classes
+are exempt — a hash either matched or it did not, and no confidence is
+meaningful. A confidence of `0` is a real value and stays admitted.
 
 ## Status versus basis
 
@@ -32,7 +44,7 @@ and must stay distinguishable. `basis` records which one occurred:
 | basis | meaning |
 |---|---|
 | `no_evidence` | no provider returned a result |
-| `all_evidence_excluded` | evidence existed but was unbound or expired |
+| `all_evidence_excluded` | evidence existed but was unbound, expired, or incoherent |
 | `insufficient_evidence` | providers returned results too weak to test the claim |
 | `tested_not_detected` | a method ran and did not find the tested signal |
 | `positive_evidence` | at least one positive or determinate result |

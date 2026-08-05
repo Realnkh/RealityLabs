@@ -84,9 +84,16 @@ const ASSESSMENT_BASIS = Object.freeze({
 
 // Why a record was withheld from fusion. Exclusions are recorded rather than
 // dropped so a reviewer can see what was not counted, and why.
+//
+// INCOHERENT_CONFIDENCE covers a probabilistic record carrying no finite
+// confidence. Status is existence-based, so such a record would otherwise push
+// a claim to a verdict while saying nothing about how sure the model was.
+// Providers reject this themselves; fusion re-checks at the boundary because a
+// provider may be new, third-party, or wrong.
 const EXCLUSION_REASON = Object.freeze({
   OBSERVATION_BINDING_MISMATCH: 'observation_binding_mismatch',
   EXPIRED: 'expired',
+  INCOHERENT_CONFIDENCE: 'incoherent_confidence',
 });
 
 function createAssessment({

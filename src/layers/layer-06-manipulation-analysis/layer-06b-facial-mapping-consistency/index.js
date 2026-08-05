@@ -111,6 +111,21 @@ async function evaluate({ observation, normalized }) {
     });
   }
 
+  const statusNeedsConfidence = [
+    FACIAL_MAPPING_STATUS.ANOMALY_DETECTED,
+    FACIAL_MAPPING_STATUS.NO_ANOMALY_DETECTED,
+  ].includes(analysis.status);
+  if (statusNeedsConfidence && analysis.confidence === null) {
+    return insufficientEvidence({
+      observation,
+      analysis,
+      result: 'facial_mapping_analysis_invalid',
+      limitation:
+        'The applicable model result did not include a finite confidence value.',
+      providerStatus: 'invalid_result',
+    });
+  }
+
   const classification = classificationFor(analysis.status);
   return createEvidence({
     observationId: observation.observationId,

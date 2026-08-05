@@ -48,7 +48,22 @@ the evidence contract.
 - `insufficient` → `insufficient`
 - `out_of_scope` → `out_of_scope`
 
-The provider rejects results that are stale or bound to another observation or
-frame fingerprint. Until a local face-landmark model is connected, it returns
+## Rejection paths
+
+Each check returns `insufficient` with `confidence: null` — never a verdict.
+
+| Condition | `result` |
+| --- | --- |
+| No model result supplied | `facial_mapping_model_not_connected` |
+| `observationId` or `frameFingerprint` mismatch | `facial_mapping_analysis_binding_failed` |
+| Older than 10s, or carrying no `sampledAt` | `facial_mapping_analysis_stale` |
+| Applicable status without a finite confidence | `facial_mapping_analysis_invalid` |
+
+An applicable status is `anomaly_detected` or `no_anomaly_detected`; both assert
+a tested outcome, so both must say how confident the model was. Layer 10 re-checks
+this at the fusion boundary and withholds any probabilistic record without a
+confidence.
+
+Until a local face-landmark model is connected, the provider returns
 `insufficient`.
 
