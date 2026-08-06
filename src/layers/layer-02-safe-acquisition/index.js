@@ -36,6 +36,12 @@ async function evaluate({ request, observation }) {
             observationId: observation.observationId,
           }
         : null,
+      hairBoundaryAnalysis: request.hairBoundaryAnalysis
+        ? {
+            ...request.hairBoundaryAnalysis,
+            observationId: observation.observationId,
+          }
+        : null,
       rawFrameTransferredToMainProcess: false,
       rawFrameRetained: false,
     },

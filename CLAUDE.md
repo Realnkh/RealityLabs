@@ -23,9 +23,10 @@ node --test --test-name-pattern="rejects stale" tests/layers/
 Node 22+. The JS side has no build step and no runtime dependencies beyond Electron —
 plain CommonJS (`require`/`module.exports`), so edited files run as-is.
 
-Python exists only under `layer-06c-synthetic-media-detection/training/` (model
-training/calibration/export). It is not wired into `npm test` and has its own
-`requirements.txt`.
+Python lives under `layer-06a-lighting-consistency/training/` and
+`layer-06c-synthetic-media-detection/training/` (model training, calibration,
+ONNX export), plus the 6C pilot dataset tooling. None of it is wired into
+`npm test`; each has its own `requirements.txt`.
 
 ## Architecture
 
@@ -46,7 +47,7 @@ record preserves every voice, including dissent. The vocabulary maps onto code:
 
 | Council concept | In the code |
 |---|---|
-| A member's own voice | Its own evidence record — Layer 6 never averages 6A/6B/6C |
+| A member's own voice | Its own evidence record — Layer 6 never averages 6A–6D |
 | Speaking to competence only | `scope` and `limitations` on every record |
 | Recusal | `insufficient` / `out_of_scope` / an abstention with `anomaly: null` |
 | Conflict of interest | A shared `independenceGroup`, counted once |
@@ -119,9 +120,12 @@ rather than implying tamper-evidence it does not have.
 ### Layer 6 subproviders
 
 Layer 6 hosts independently evaluated subproviders — 6A lighting consistency,
-6B facial mapping, 6C synthetic media — each returning its **own** evidence record.
+6B facial mapping, 6C synthetic media, 6D hair boundary — each returning its
+**own** evidence record.
 Layer 6 never averages or merges their confidences; claim-level fusion is Layer 10's job.
-All three currently return `insufficient` because no trained model is connected.
+All four currently return `insufficient` because no model is connected. A new
+subprovider must be independent in mechanism, not just separate in code: two
+providers that fail together are one voice at Layer 10.
 
 Each follows the same shape (see `layer-06c-synthetic-media-detection/index.js`):
 
@@ -131,6 +135,10 @@ Each follows the same shape (see `layer-06c-synthetic-media-detection/index.js`)
    current observation. Layer 2 attaches the authoritative `observationId`.
 3. Freshness check — reject results older than the provider's window (6C: 10s).
 4. Confidence check — an applicable status without finite confidence is invalid.
+   A provider may add its own coherence check here: 6D rejects an applicable
+   result that never reported `hairRegionDetail`, because compression destroys
+   the only band it reads, so a result that cannot say the band was present has
+   not measured anything.
 5. Classify into `result` + `evidenceClass`, attaching `BASE_LIMITATIONS`.
 
 Every rejection path returns `insufficient` with `confidence: null` — never a verdict.

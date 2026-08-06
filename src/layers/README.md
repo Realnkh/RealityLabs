@@ -19,10 +19,14 @@ Layer subproviders:
 - Layer 6B produces privacy-minimized facial-mapping consistency evidence.
 - Layer 6C produces learned synthetic-media evidence and defines a rights-aware
   dataset manifest with held-out-generator split validation.
+- Layer 6D produces hair-boundary continuity evidence. It measures whether a
+  boundary behaves like one capture or two composited images, and deliberately
+  not whether hair looks plausible, so that it stays mechanically independent
+  of 6C and carries no hair-type signal.
 - Subproviders return separate evidence records. Their confidence values are
   not averaged inside the parent layer; Layer 10 performs claim-level fusion.
-- Layers 6A, 6B, and 6C are currently validated provider contracts and pipeline
-  scaffolds. Until trained models are connected, they return `insufficient`.
+- Layers 6A, 6B, 6C, and 6D are currently validated provider contracts and
+  pipeline scaffolds. Until models are connected, they return `insufficient`.
 - Layer 7 creates one evidence record per tested contextual claim and
   deduplicates repeated publications by upstream source chain. Until a
   corroboration adapter is connected, it returns `insufficient`.
