@@ -9,10 +9,6 @@ const {
 } = require(
   '../../src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/model-result'
 );
-const layer06 = require(
-  '../../src/layers/layer-06-manipulation-analysis'
-);
-
 function observation() {
   return {
     observationId: 'observation-lighting-1',
@@ -196,25 +192,5 @@ test('rejects a lighting result bound to another frame', async () => {
   assert.equal(evidence.confidence, null);
 });
 
-test('Layer 6 preserves telemetry, 6A, 6B, 6C, and 6D as separate evidence records', async () => {
-  const evidence = await layer06.evaluate({
-    observation: observation(),
-    normalized: {
-      lumaMean: 110,
-      lumaVariance: 400,
-      edgeDensity: 0.2,
-    },
-  });
-
-  assert.equal(evidence.length, 5);
-  assert.deepEqual(
-    evidence.map((record) => record.method),
-    [
-      'local_visual_telemetry',
-      'lighting_consistency_model',
-      'facial_mapping_consistency_model',
-      'synthetic_media_detection_model',
-      'composite_boundary_consistency_analysis',
-    ]
-  );
-});
+// Layer 6's aggregate contract lives in manipulation-analysis.test.js so that
+// adding a subprovider does not require editing a sibling's test file.
