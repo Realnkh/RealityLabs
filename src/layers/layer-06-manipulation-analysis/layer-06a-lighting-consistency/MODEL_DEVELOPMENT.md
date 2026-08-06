@@ -162,7 +162,48 @@ Do not choose production thresholds until performance has been measured on this
 independent set. Optimize primarily for a tolerable false-positive rate rather
 than headline accuracy.
 
-## 8. Export ONNX
+## 8. Calibrate the thresholds
+
+```powershell
+python calibrate.py `
+  --manifest C:\path\to\lighting-manifest.csv `
+  --checkpoint runs\baseline\best.pt `
+  --output artifacts\lighting-calibration.json `
+  --version lighting-calibration-1
+```
+
+This runs on the **validation** split and refuses to run on test, because
+calibrating on test turns every later test number into a fitted number.
+
+It selects all three thresholds the runtime gates on, in the order the runtime
+applies them:
+
+- `sufficiency` — chosen to retain as many usable views as possible while
+  capping how often an unusable view is wrongly admitted
+  (`--max-insufficient-admit-rate`). That cap is the unsafe direction: an
+  admitted unusable view produces a verdict from nothing.
+- `anomaly` — the highest true-positive rate whose false-positive rate stays
+  under `--max-false-positive-rate`, measured only on sufficient views, since
+  that is the only path the runtime lets an anomaly through.
+- `mask` — the value maximizing intersection-over-union against the generated
+  local-relighting masks.
+
+It fails rather than emitting a degenerate artifact: if the only admissible
+anomaly cut catches nothing, or the only admissible sufficiency cut retains
+nothing, it raises instead of writing a calibration that can never fire.
+
+Read `validation.unlocalizedFlagRate` in the output. The runtime downgrades a
+high anomaly score with no localized region to `insufficient`, so a high value
+there means the model rarely produces a usable finding no matter how good the
+headline numbers look.
+
+**Temperatures are fitted but not yet applied.** `runtime/postprocess.js` uses a
+plain sigmoid, so the emitted thresholds are expressed in that same uncalibrated
+space and drop straight in. The fitted temperatures sit under
+`confidenceCalibration` for when the runtime divides by them; until it does, the
+decision is correct but the reported confidence is not a calibrated probability.
+
+## 9. Export ONNX
 
 ```powershell
 python export_onnx.py `
@@ -178,7 +219,7 @@ The export has one static `1×3×384×384` input and three outputs:
 
 Compare ONNX and PyTorch results on held-out images before deployment.
 
-## 9. Connect the local worker
+## 10. Connect the local worker
 
 The Electron adapter should remain thin:
 
@@ -188,7 +229,9 @@ The Electron adapter should remain thin:
 4. Normalize with the ImageNet mean and standard deviation used in
    `training/dataset.py`.
 5. Execute the ONNX model locally with ONNX Runtime Web.
-6. Pass the tensors to `runtime/postprocess.js`.
+6. Pass the tensors to `runtime/postprocess.js`, along with the `thresholds`
+   block from the calibration artifact. Passing no thresholds falls back to
+   built-in defaults that were never fitted to your model.
 7. Send the resulting structured model result through the existing sanitized
    IPC path.
 8. Let Layer 2 attach the authoritative observation ID.
@@ -197,7 +240,7 @@ The Electron adapter should remain thin:
 Start with WebAssembly for compatibility, then benchmark WebGPU. Keep the model
 loaded between scans and allow only one inference job at a time.
 
-## 10. Improve the baseline
+## 11. Improve the baseline
 
 The baseline transformations alter exposure, color temperature, and gamma.
 They do not yet model actual three-dimensional light transport. Improve them in
@@ -209,7 +252,9 @@ this order:
 4. Add relighting/harmonization models to generate harder examples.
 5. Add non-person objects so Layer 6A generalizes beyond portraits.
 6. Add an out-of-distribution or content-type gate.
-7. Calibrate anomaly and sufficiency probabilities on reviewed data.
+7. Recalibrate on reviewed real-world data. `calibrate.py` fits thresholds
+   against generated transformations, which measures the model against its own
+   augmentation distribution, not against real manipulations.
 
 Every experiment must record dataset version, split identities, transformation
 version, checkpoint hash, threshold, and evaluation results.
