@@ -1,6 +1,6 @@
-# Layer 6D: Composite Boundary Consistency
+# Layer 6E: Composite Boundary Consistency
 
-Layer 6D is a probabilistic evidence provider inside Layer 6. It looks for the
+Layer 6E is a probabilistic evidence provider inside Layer 6. It looks for the
 **join** — the place where generated content was composited back onto an
 original — and asks whether the two sides behave like one physical capture.
 
@@ -97,7 +97,7 @@ boundaries in unmanipulated media. A seam is evidence of compositing, never
 evidence of deception.
 
 **A clean boundary is weakest exactly where nothing was composited.** Fully
-synthetic imagery has no join. 6D is strong against face swaps and lip-sync
+synthetic imagery has no join. 6E is strong against face swaps and lip-sync
 edits and near-useless against whole-cloth generation — which is precisely why
 it sits beside 6C rather than replacing it. The two fail in opposite directions,
 which is what makes them worth having together.

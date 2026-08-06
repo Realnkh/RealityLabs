@@ -7,7 +7,7 @@ const syntheticMediaDetection = require(
   './layer-06c-synthetic-media-detection'
 );
 const compositeBoundaryConsistency = require(
-  './layer-06d-composite-boundary-consistency'
+  './layer-06e-composite-boundary-consistency'
 );
 
 async function evaluate(context) {

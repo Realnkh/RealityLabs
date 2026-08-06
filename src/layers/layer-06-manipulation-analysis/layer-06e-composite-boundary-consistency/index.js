@@ -50,7 +50,7 @@ function insufficientEvidence({
 }) {
   return createEvidence({
     observationId: observation.observationId,
-    layer: '6D',
+    layer: '6E',
     claim: CLAIMS.MANIPULATION,
     method: 'composite_boundary_consistency_analysis',
     result,
@@ -178,7 +178,7 @@ async function evaluate({ observation, normalized }) {
   const classification = classificationFor(analysis.status);
   return createEvidence({
     observationId: observation.observationId,
-    layer: '6D',
+    layer: '6E',
     claim: CLAIMS.MANIPULATION,
     method: 'composite_boundary_consistency_analysis',
     result: classification.result,

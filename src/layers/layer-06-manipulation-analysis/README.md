@@ -13,7 +13,7 @@ Submodules may include:
 - **Layer 6C: Synthetic Media Detection** — evaluates learned signals associated
   with generated and generatively manipulated media without inspecting
   provenance markers or retaining raw pixels and embeddings
-- **Layer 6D: Composite Boundary Consistency** — finds the join where generated
+- **Layer 6E: Composite Boundary Consistency** — finds the join where generated
   content was blended onto an original (face perimeter, hairline, mouth region,
   subject/background) and tests whether both sides behave like one capture,
   without classifying the subject or retaining contours, mattes, or landmarks

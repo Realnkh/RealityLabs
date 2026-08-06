@@ -121,7 +121,7 @@ What makes cheap laundering expensive. Both major evasion routes land here.
 | Layer | Measures | Min | Needs | Status |
 |---|---|---|---|---|
 | `recapture` | Filmed off a display: moiré FFT peaks, refresh banding, LED backlight chroma, absent parallax between subject and background | 1s | nothing | **to build — next** |
-| `region_inconsistency` | Per-region noise, frequency and quantisation mismatch across mouth/eyes/nose/cheeks/jaw/forehead, plus blend-seam detection | 2s | landmarks | **~exists: Layer 6D** |
+| `region_inconsistency` | Per-region noise, frequency and quantisation mismatch across mouth/eyes/nose/cheeks/jaw/forehead, plus blend-seam detection | 2s | landmarks | **~exists: Layer 6E** |
 | `noise_coherence` | Is the noise one physical process? Real sensor noise scales with brightness and carries Bayer structure; added noise is uniform Gaussian | 1s | nothing | **to build** |
 
 ### `audiovisual` — defeated by jointly modelling audio and video
@@ -198,7 +198,7 @@ name rather than build a duplicate. These overlap:
 | `lighting_consistency` | `layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/` | **Direct duplicate.** Tests illumination, shadow, colour-temperature and reflection consistency within a frame or region. Has a runtime postprocess and a training pipeline. Do not rebuild. |
 | `c2pa_manifest` | `layers/layer-03-provenance/` | **Direct duplicate.** Already covers C2PA manifests, asset bindings, signature and certificate chains, and emits manifest validity separately from signer identity. |
 | `geometry_drift` | `layers/layer-06-manipulation-analysis/layer-06b-facial-mapping-consistency/` | **Substantial overlap.** Already does Procrustes-aligned, pose-compensated landmark geometry over a temporal window. Missing only the 0.5 Hz band-split. |
-| `region_inconsistency` | `layers/layer-06-manipulation-analysis/layer-06d-composite-boundary-consistency/` | **Substantial overlap.** Already contracts per-boundary noise, frequency and quantisation continuity plus blend-seam findings, across face perimeter, hairline, jawline, mouth, eye, and subject/background joins. Contract only; no detector connected. |
+| `region_inconsistency` | `layers/layer-06-manipulation-analysis/layer-06e-composite-boundary-consistency/` | **Substantial overlap.** Already contracts per-boundary noise, frequency and quantisation continuity plus blend-seam findings, across face perimeter, hairline, jawline, mouth, eye, and subject/background joins. Contract only; no detector connected. |
 | `account_signals` | `layers/layer-05-source-identity/` | Overlaps on account and organisation verification and claimed handles. |
 | `earliest_appearance`, `cross_account_spread` | `layers/layer-07-context-corroboration/` | Overlaps on reverse image/video search, repetition chains, and corroboration. |
 

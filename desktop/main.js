@@ -23,7 +23,7 @@ const {
 } = require('../src/layers/layer-06-manipulation-analysis/layer-06c-synthetic-media-detection/model-result');
 const {
   normalizeCompositeBoundaryModelResult,
-} = require('../src/layers/layer-06-manipulation-analysis/layer-06d-composite-boundary-consistency/model-result');
+} = require('../src/layers/layer-06-manipulation-analysis/layer-06e-composite-boundary-consistency/model-result');
 const {
   normalizeContextAnalysisResult,
 } = require('../src/layers/layer-07-context-corroboration/context-result');

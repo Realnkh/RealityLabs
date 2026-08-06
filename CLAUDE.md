@@ -120,7 +120,7 @@ rather than implying tamper-evidence it does not have.
 ### Layer 6 subproviders
 
 Layer 6 hosts independently evaluated subproviders — 6A lighting consistency,
-6B facial mapping, 6C synthetic media, 6D composite boundary — each returning
+6B facial mapping, 6C synthetic media, 6E composite boundary — each returning
 its **own** evidence record.
 Layer 6 never averages or merges their confidences; claim-level fusion is Layer 10's job.
 All four currently return `insufficient` because no model is connected. A new
@@ -135,7 +135,7 @@ Each follows the same shape (see `layer-06c-synthetic-media-detection/index.js`)
    current observation. Layer 2 attaches the authoritative `observationId`.
 3. Freshness check — reject results older than the provider's window (6C: 10s).
 4. Confidence check — an applicable status without finite confidence is invalid.
-   A provider may add its own coherence check here: 6D rejects an applicable
+   A provider may add its own coherence check here: 6E rejects an applicable
    result that never reported `boundaryDetail`, because compression destroys
    the only band it reads, so a result that cannot say the band was present has
    not measured anything.

@@ -2,12 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const compositeBoundary = require(
-  '../../src/layers/layer-06-manipulation-analysis/layer-06d-composite-boundary-consistency'
+  '../../src/layers/layer-06-manipulation-analysis/layer-06e-composite-boundary-consistency'
 );
 const {
   normalizeCompositeBoundaryModelResult,
 } = require(
-  '../../src/layers/layer-06-manipulation-analysis/layer-06d-composite-boundary-consistency/model-result'
+  '../../src/layers/layer-06-manipulation-analysis/layer-06e-composite-boundary-consistency/model-result'
 );
 
 function observation() {
@@ -87,7 +87,7 @@ test('returns insufficient evidence until a boundary model is connected', async 
     normalized: {},
   });
 
-  assert.equal(evidence.layer, '6D');
+  assert.equal(evidence.layer, '6E');
   assert.equal(evidence.claim, 'manipulation');
   assert.equal(evidence.result, 'composite_boundary_model_not_connected');
   assert.equal(evidence.evidenceClass, 'insufficient');
