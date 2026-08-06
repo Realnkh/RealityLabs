@@ -129,11 +129,13 @@ async function evaluate({ observation, normalized }) {
     });
   }
 
-  // A result that reports on boundary statistics without reporting how much of
-  // that band survived is internally incoherent: compression routinely removes
-  // the only signal this layer reads, so "how much detail was there" is not
-  // optional. Threshold gating belongs to a calibrated runtime; this only
-  // rejects a result that never measured the quantity at all.
+  // This layer works by checking known join sites, so a result is only as
+  // strong as how much of those sites it reached and how much of the readable
+  // band survived. Both quantities are therefore mandatory rather than
+  // optional: without detail the band may never have been present, and without
+  // coverage a clean result may have examined almost none of the join.
+  // Threshold gating belongs to a calibrated runtime; this rejects only a
+  // result that never measured the quantity at all.
   if (statusIsApplicable && analysis.metrics.boundaryDetail === null) {
     return insufficientEvidence({
       observation,
@@ -141,6 +143,34 @@ async function evaluate({ observation, normalized }) {
       result: 'composite_boundary_analysis_incoherent',
       limitation:
         'The applicable model result did not report boundary detail, so the tested band cannot be shown to have been present.',
+      providerStatus: 'incoherent_result',
+    });
+  }
+
+  if (statusIsApplicable && analysis.metrics.boundaryCoverage === null) {
+    return insufficientEvidence({
+      observation,
+      analysis,
+      result: 'composite_boundary_analysis_incoherent',
+      limitation:
+        'The applicable model result did not report boundary coverage, so how much of the join was examined is unknown.',
+      providerStatus: 'incoherent_result',
+    });
+  }
+
+  // A clean result that names no tested site says nothing about which joins
+  // were cleared, which is the only useful form a negative takes here.
+  if (
+    analysis.status ===
+      COMPOSITE_BOUNDARY_STATUS.NO_BOUNDARY_INCONSISTENCY_DETECTED &&
+    analysis.testedBoundaryTypes.length === 0
+  ) {
+    return insufficientEvidence({
+      observation,
+      analysis,
+      result: 'composite_boundary_analysis_incoherent',
+      limitation:
+        'A clean result named no tested boundary type, so no specific join can be reported as checked.',
       providerStatus: 'incoherent_result',
     });
   }

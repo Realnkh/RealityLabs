@@ -273,6 +273,61 @@ test('rejects an applicable result that never measured boundary detail', async (
   assert.equal(evidence.confidence, null);
 });
 
+test('rejects an applicable result that never measured how much of the join it reached', async () => {
+  const analysis = boundAnalysis();
+  const evidence = await compositeBoundary.evaluate({
+    observation: observation(),
+    normalized: {
+      compositeBoundaryAnalysis: {
+        ...analysis,
+        metrics: { ...analysis.metrics, boundaryCoverage: null },
+      },
+    },
+  });
+
+  assert.equal(evidence.result, 'composite_boundary_analysis_incoherent');
+  assert.equal(evidence.evidenceClass, 'insufficient');
+});
+
+test('rejects a clean result that names no tested join', async () => {
+  const evidence = await compositeBoundary.evaluate({
+    observation: observation(),
+    normalized: {
+      compositeBoundaryAnalysis: boundAnalysis({
+        status: 'no_boundary_inconsistency_detected',
+        confidence: 0.8,
+        findings: [],
+        testedBoundaryTypes: [],
+      }),
+    },
+  });
+
+  // "Nothing found" is only meaningful when it names where it looked.
+  assert.equal(evidence.result, 'composite_boundary_analysis_incoherent');
+  assert.equal(evidence.evidenceClass, 'insufficient');
+});
+
+test('a clean result reports which joins were cleared', async () => {
+  const evidence = await compositeBoundary.evaluate({
+    observation: observation(),
+    normalized: {
+      compositeBoundaryAnalysis: boundAnalysis({
+        status: 'no_boundary_inconsistency_detected',
+        confidence: 0.8,
+        findings: [],
+      }),
+    },
+  });
+
+  assert.equal(evidence.evidenceClass, 'probabilistic_negative');
+  assert.deepEqual(evidence.details.testedBoundaryTypes, [
+    'face_perimeter',
+    'hairline',
+    'mouth_region',
+  ]);
+  assert.equal(evidence.details.metrics.boundaryCoverage, 0.55);
+});
+
 test('an out-of-scope result is not treated as a negative finding', async () => {
   const evidence = await compositeBoundary.evaluate({
     observation: observation(),

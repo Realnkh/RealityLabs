@@ -27,6 +27,35 @@ leaves statistics behind.
 Defeating this layer requires generating the entire scene with no real
 component, which is the `composite` column's whole point.
 
+## Check known sites; do not search
+
+The design thesis is that **the locations are predictable**. Face-swap pipelines
+derive their blend mask from face landmarks — typically a feathered convex hull
+— so the join lands where the landmarks say it will. This layer computes those
+sites and tests them; it does not hunt the frame for anomalies.
+
+That distinction is the difference between a usable layer and an unusable one:
+
+| | Searching the frame | Checking known sites |
+|---|---|---|
+| Question | "Is anything unusual anywhere?" | "Is there a discontinuity *here*?" |
+| Tests run | Every candidate edge | The handful of predicted joins |
+| Genuine object edges | Fire constantly | Never examined |
+| Nature of the result | Anomaly detection | Hypothesis test |
+
+Every real object boundary, depth edge, and occlusion produces a noise and
+frequency change. A frame-wide search flags all of them. With specificity as the
+binding constraint, cutting the number of tests by orders of magnitude is the
+whole benefit — and because each test is a hypothesis about a specific predicted
+location rather than a judgment that something looks unusual, the layer does not
+inherit the "unusual reads as suspicious" failure that makes anomaly detectors
+unfair on underrepresented subjects.
+
+It follows that **a clean result is only as strong as its coverage of those
+sites**. `boundaryCoverage` and `testedBoundaryTypes` are therefore mandatory on
+any applicable result, and a clean result naming no tested join is rejected as
+incoherent: "nothing found" is meaningful only when it says where it looked.
+
 ## What it measures
 
 Across a boundary, within one genuine capture, these should be continuous:
