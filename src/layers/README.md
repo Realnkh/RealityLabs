@@ -19,6 +19,9 @@ Layer subproviders:
 - Layer 6B produces privacy-minimized facial-mapping consistency evidence.
 - Layer 6C produces learned synthetic-media evidence and defines a rights-aware
   dataset manifest with held-out-generator split validation.
+- Layer 6D characterizes the image-processing chain, and doubles as the
+  evaluability envelope: Layer 6 injects it into 6A and 6B so heavy grading or
+  smoothing makes them abstain instead of reporting a negative.
 - Layer 6E produces composite-boundary evidence. Most manipulation replaces a
   region and blends it back, so it looks for the join — face perimeter, mouth
   region, subject/background — and tests continuity across it. It measures the

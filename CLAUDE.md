@@ -47,7 +47,7 @@ record preserves every voice, including dissent. The vocabulary maps onto code:
 
 | Council concept | In the code |
 |---|---|
-| A member's own voice | Its own evidence record — Layer 6 never averages 6A–6D |
+| A member's own voice | Its own evidence record — Layer 6 never averages 6A–6E |
 | Speaking to competence only | `scope` and `limitations` on every record |
 | Recusal | `insufficient` / `out_of_scope` / an abstention with `anomaly: null` |
 | Conflict of interest | A shared `independenceGroup`, counted once |
@@ -121,9 +121,13 @@ rather than implying tamper-evidence it does not have.
 
 Layer 6 hosts independently evaluated subproviders — 6A lighting consistency,
 6B facial mapping, 6C synthetic media, 6D processing profile, 6E composite
-boundary — each returning
-its **own** evidence record.
-Layer 6 never averages or merges their confidences; claim-level fusion is Layer 10's job.
+boundary — each returning its **own** evidence record. Layer 6 never averages or
+merges their confidences; claim-level fusion is Layer 10's job.
+
+6D is also the **evaluability envelope**: Layer 6 derives it from the processing
+profile and injects it into 6A and 6B, so those layers never import 6D. Heavy
+grading or smoothing makes their measurements unreadable, and the envelope makes
+them abstain rather than report a negative.
 All five currently return `insufficient` because no model is connected. A new
 subprovider must be independent in mechanism, not just separate in code: two
 providers that fail together are one voice at Layer 10.
