@@ -214,7 +214,7 @@ test('Layer 6 preserves telemetry, 6A, 6B, 6C, and 6D as separate evidence recor
       'lighting_consistency_model',
       'facial_mapping_consistency_model',
       'synthetic_media_detection_model',
-      'hair_boundary_consistency_analysis',
+      'composite_boundary_consistency_analysis',
     ]
   );
 });

@@ -13,9 +13,10 @@ Submodules may include:
 - **Layer 6C: Synthetic Media Detection** — evaluates learned signals associated
   with generated and generatively manipulated media without inspecting
   provenance markers or retaining raw pixels and embeddings
-- **Layer 6D: Hair Boundary Consistency** — tests whether the hair/background
-  boundary behaves like one physical capture or like two images composited,
-  without classifying hair type or retaining texture, mattes, or contours
+- **Layer 6D: Composite Boundary Consistency** — finds the join where generated
+  content was blended onto an original (face perimeter, hairline, mouth region,
+  subject/background) and tests whether both sides behave like one capture,
+  without classifying the subject or retaining contours, mattes, or landmarks
 - Image and video forensics
 - Audio and speaker forensics
 - Document and web-structure analysis
@@ -34,7 +35,8 @@ people, scenes, prompts, and exact generator versions from crossing data
 splits.
 
 Submodules must be independent in *mechanism*, not merely separate in code. 6D
-measures continuity across a boundary rather than hair appearance specifically
-so that it does not share a failure mode with 6C, which may well learn hair
-appearance as a feature. Two providers that fail together are one voice at
-Layer 10 regardless of how they are packaged.
+measures statistical continuity across a join rather than how the content looks,
+so it does not share a failure mode with 6C, a learned classifier that may pick
+up the same appearance cues. It also excludes illumination continuity, which is
+6A's measurement. Two providers that fail together are one voice at Layer 10
+regardless of how they are packaged.

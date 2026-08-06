@@ -22,8 +22,8 @@ const {
   normalizeSyntheticMediaModelResult,
 } = require('../src/layers/layer-06-manipulation-analysis/layer-06c-synthetic-media-detection/model-result');
 const {
-  normalizeHairBoundaryModelResult,
-} = require('../src/layers/layer-06-manipulation-analysis/layer-06d-hair-boundary-consistency/model-result');
+  normalizeCompositeBoundaryModelResult,
+} = require('../src/layers/layer-06-manipulation-analysis/layer-06d-composite-boundary-consistency/model-result');
 const {
   normalizeContextAnalysisResult,
 } = require('../src/layers/layer-07-context-corroboration/context-result');
@@ -193,8 +193,8 @@ function registerIpcHandlers() {
       syntheticMediaAnalysis: normalizeSyntheticMediaModelResult(
         payload.syntheticMediaAnalysis
       ),
-      hairBoundaryAnalysis: normalizeHairBoundaryModelResult(
-        payload.hairBoundaryAnalysis
+      compositeBoundaryAnalysis: normalizeCompositeBoundaryModelResult(
+        payload.compositeBoundaryAnalysis
       ),
       contextAnalysis: normalizeContextAnalysisResult(
         payload.contextAnalysis

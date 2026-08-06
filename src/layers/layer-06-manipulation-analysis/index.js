@@ -6,8 +6,8 @@ const facialMappingConsistency = require(
 const syntheticMediaDetection = require(
   './layer-06c-synthetic-media-detection'
 );
-const hairBoundaryConsistency = require(
-  './layer-06d-hair-boundary-consistency'
+const compositeBoundaryConsistency = require(
+  './layer-06d-composite-boundary-consistency'
 );
 
 async function evaluate(context) {
@@ -35,13 +35,13 @@ async function evaluate(context) {
   const lightingEvidence = await lightingConsistency.evaluate(context);
   const facialMappingEvidence = await facialMappingConsistency.evaluate(context);
   const syntheticMediaEvidence = await syntheticMediaDetection.evaluate(context);
-  const hairBoundaryEvidence = await hairBoundaryConsistency.evaluate(context);
+  const compositeBoundaryEvidence = await compositeBoundaryConsistency.evaluate(context);
   return [
     telemetryEvidence,
     lightingEvidence,
     facialMappingEvidence,
     syntheticMediaEvidence,
-    hairBoundaryEvidence,
+    compositeBoundaryEvidence,
   ];
 }
 

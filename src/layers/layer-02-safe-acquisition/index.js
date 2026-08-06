@@ -36,9 +36,9 @@ async function evaluate({ request, observation }) {
             observationId: observation.observationId,
           }
         : null,
-      hairBoundaryAnalysis: request.hairBoundaryAnalysis
+      compositeBoundaryAnalysis: request.compositeBoundaryAnalysis
         ? {
-            ...request.hairBoundaryAnalysis,
+            ...request.compositeBoundaryAnalysis,
             observationId: observation.observationId,
           }
         : null,

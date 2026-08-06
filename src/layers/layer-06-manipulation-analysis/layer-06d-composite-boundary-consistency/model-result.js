@@ -1,20 +1,36 @@
-const HAIR_BOUNDARY_STATUS = Object.freeze({
+const COMPOSITE_BOUNDARY_STATUS = Object.freeze({
   BOUNDARY_INCONSISTENCY_DETECTED: 'boundary_inconsistency_detected',
   NO_BOUNDARY_INCONSISTENCY_DETECTED: 'no_boundary_inconsistency_detected',
   INSUFFICIENT: 'insufficient',
   OUT_OF_SCOPE: 'out_of_scope',
 });
 
+// Where generated content is joined back onto an original. A face swap blends
+// along a face perimeter; a lip-sync edit along a mouth region; a background
+// replacement along the subject silhouette.
+const BOUNDARY_TYPES = Object.freeze([
+  'face_perimeter',
+  'hairline',
+  'jawline',
+  'mouth_region',
+  'eye_region',
+  'subject_background',
+  'arbitrary_region',
+  'unknown_boundary',
+]);
+
 const FINDING_TYPES = Object.freeze([
-  'hairline_blend_seam',
-  'matte_halo',
+  'blend_seam',
   'noise_discontinuity',
   'frequency_discontinuity',
-  'hair_motion_incoherence',
+  'quantization_discontinuity',
+  'matte_halo',
+  'boundary_instability',
   'unknown_boundary_signal',
 ]);
 
-const VALID_STATUSES = new Set(Object.values(HAIR_BOUNDARY_STATUS));
+const VALID_STATUSES = new Set(Object.values(COMPOSITE_BOUNDARY_STATUS));
+const VALID_BOUNDARY_TYPES = new Set(BOUNDARY_TYPES);
 const VALID_FINDING_TYPES = new Set(FINDING_TYPES);
 
 function boundedNumber(value, minimum, maximum) {
@@ -49,6 +65,10 @@ function normalizeBounds(value) {
   return valid ? bounds : null;
 }
 
+function normalizeBoundaryType(value) {
+  return VALID_BOUNDARY_TYPES.has(value) ? value : 'unknown_boundary';
+}
+
 function normalizeFinding(finding) {
   if (!finding || typeof finding !== 'object') return null;
 
@@ -59,47 +79,60 @@ function normalizeFinding(finding) {
     type: VALID_FINDING_TYPES.has(finding.type)
       ? finding.type
       : 'unknown_boundary_signal',
+    boundaryType: normalizeBoundaryType(finding.boundaryType),
     confidence: boundedNumber(finding.confidence, 0, 1),
     bounds,
     explanation: boundedText(finding.explanation, 240),
   };
 }
 
-// Only the boundary's shape and extent cross the pipeline. A traced contour,
-// alpha matte, or texture descriptor would carry the hair itself, and hair
-// texture is a protected-characteristic proxy — see README.
-function normalizeBoundarySegment(segment) {
-  if (!segment || typeof segment !== 'object') return null;
+// Only a boundary's location and extent cross the contract. A traced contour,
+// alpha matte, landmark set, or texture descriptor would carry the subject
+// itself rather than the seam statistics — see the README on why that matters.
+function normalizeBoundary(boundary) {
+  if (!boundary || typeof boundary !== 'object') return null;
 
-  const bounds = normalizeBounds(segment.bounds);
+  const bounds = normalizeBounds(boundary.bounds);
   if (!bounds) return null;
 
   return {
-    segmentId: boundedText(segment.segmentId, 80, 'unassigned'),
+    boundaryId: boundedText(boundary.boundaryId, 80, 'unassigned'),
+    boundaryType: normalizeBoundaryType(boundary.boundaryType),
     bounds,
-    lengthFraction: boundedNumber(segment.lengthFraction, 0, 1),
+    lengthFraction: boundedNumber(boundary.lengthFraction, 0, 1),
     sampledPairCount: Math.round(
-      boundedNumber(segment.sampledPairCount, 0, 100_000) ?? 0
+      boundedNumber(boundary.sampledPairCount, 0, 100_000) ?? 0
     ),
-    confidence: boundedNumber(segment.confidence, 0, 1),
+    seamScore: boundedNumber(boundary.seamScore, 0, 1),
+    confidence: boundedNumber(boundary.confidence, 0, 1),
   };
 }
 
 function normalizeMetrics(metrics = {}) {
   return {
-    boundarySeamScore: boundedNumber(metrics.boundarySeamScore, 0, 1),
+    seamScore: boundedNumber(metrics.seamScore, 0, 1),
+    // Within one capture these should be continuous across any boundary.
     noiseDiscontinuity: boundedNumber(metrics.noiseDiscontinuity, 0, 1),
     frequencyDiscontinuity: boundedNumber(
       metrics.frequencyDiscontinuity,
       0,
       1
     ),
+    quantizationDiscontinuity: boundedNumber(
+      metrics.quantizationDiscontinuity,
+      0,
+      1
+    ),
     matteConsistency: boundedNumber(metrics.matteConsistency, 0, 1),
-    // Low detail means compression or resolution already destroyed the band
-    // this layer reads. It is a reason to abstain, never a reason to flag.
-    hairRegionDetail: boundedNumber(metrics.hairRegionDetail, 0, 1),
-    // Null on stills. Absent temporal data must not read as zero coherence.
-    temporalHairCoherence: boundedNumber(metrics.temporalHairCoherence, 0, 1),
+    // How much of the band this layer reads survived compression at all. Low
+    // detail is a reason to abstain, never a reason to flag.
+    boundaryDetail: boundedNumber(metrics.boundaryDetail, 0, 1),
+    // Null on stills. Absent temporal data must not read as zero stability.
+    temporalBoundaryStability: boundedNumber(
+      metrics.temporalBoundaryStability,
+      0,
+      1
+    ),
     boundaryCoverage: boundedNumber(metrics.boundaryCoverage, 0, 1),
     modelAnomalyProbability: boundedNumber(
       metrics.modelAnomalyProbability,
@@ -110,13 +143,22 @@ function normalizeMetrics(metrics = {}) {
   };
 }
 
-function normalizeHairBoundaryModelResult(value) {
+function normalizeTestedBoundaryTypes(types) {
+  if (!Array.isArray(types)) return [];
+  return [
+    ...new Set(
+      types.slice(0, 16).filter((type) => VALID_BOUNDARY_TYPES.has(type))
+    ),
+  ];
+}
+
+function normalizeCompositeBoundaryModelResult(value) {
   if (!value || typeof value !== 'object') return null;
 
   return {
     status: VALID_STATUSES.has(value.status)
       ? value.status
-      : HAIR_BOUNDARY_STATUS.INSUFFICIENT,
+      : COMPOSITE_BOUNDARY_STATUS.INSUFFICIENT,
     observationId: boundedText(value.observationId, 128),
     frameFingerprint: boundedText(value.frameFingerprint, 128),
     sequenceFingerprint: boundedText(value.sequenceFingerprint, 128),
@@ -127,11 +169,11 @@ function normalizeHairBoundaryModelResult(value) {
     testedScope: boundedText(
       value.testedScope,
       240,
-      'Hair and background boundary in the current rendered observation'
+      'Composite boundaries in the current rendered observation'
     ),
     contentType: boundedText(value.contentType, 80, 'unknown'),
     model: {
-      name: boundedText(value.model?.name, 120, 'hair-boundary-analyzer'),
+      name: boundedText(value.model?.name, 120, 'composite-boundary-analyzer'),
       version: boundedText(value.model?.version, 80, 'unversioned'),
       calibrationVersion: boundedText(
         value.model?.calibrationVersion,
@@ -139,14 +181,14 @@ function normalizeHairBoundaryModelResult(value) {
         'uncalibrated'
       ),
     },
+    testedBoundaryTypes: normalizeTestedBoundaryTypes(
+      value.testedBoundaryTypes
+    ),
     findings: Array.isArray(value.findings)
       ? value.findings.slice(0, 32).map(normalizeFinding).filter(Boolean)
       : [],
-    boundarySegments: Array.isArray(value.boundarySegments)
-      ? value.boundarySegments
-          .slice(0, 16)
-          .map(normalizeBoundarySegment)
-          .filter(Boolean)
+    boundaries: Array.isArray(value.boundaries)
+      ? value.boundaries.slice(0, 16).map(normalizeBoundary).filter(Boolean)
       : [],
     metrics: normalizeMetrics(value.metrics),
     limitations: Array.isArray(value.limitations)
@@ -159,7 +201,8 @@ function normalizeHairBoundaryModelResult(value) {
 }
 
 module.exports = {
+  BOUNDARY_TYPES,
+  COMPOSITE_BOUNDARY_STATUS,
   FINDING_TYPES,
-  HAIR_BOUNDARY_STATUS,
-  normalizeHairBoundaryModelResult,
+  normalizeCompositeBoundaryModelResult,
 };
