@@ -20,6 +20,7 @@ const EXPECTED_METHODS = [
   'synthetic_media_detection_model',
   'processing_profile_analyzer',
   'composite_boundary_consistency_analysis',
+  'perioral_coupling_model',
 ];
 
 test('Layer 6 returns one evidence record per subprovider, in a stable order', async () => {

@@ -22,6 +22,11 @@ Submodules may include:
   content was blended onto an original (face perimeter, hairline, mouth region,
   subject/background) and tests whether both sides behave like one capture,
   without classifying the subject or retaining contours, mattes, or landmarks
+- **Layer 6F: Perioral Coupling** — tests whether mouth-corner motion carries the
+  cheek displacement that zygomaticus major makes unavoidable, catching
+  region-limited edits that regenerate the mouth while leaving the cheeks as
+  untouched source pixels; keys on corner elevation rather than jaw opening, and
+  abstains when the corners barely move
 - Image and video forensics
 - Audio and speaker forensics
 - Document and web-structure analysis
@@ -37,9 +42,12 @@ silently combine provider scores; Layer 10 performs claim-level fusion.
 Layer 6 owns the processing envelope so that submodules never import one
 another. It calls `processingEnvelopeFor` once per consumer and injects the
 result through the shared provider context. A closed envelope downgrades an
-applicable 6A or 6B result to `insufficient` — never to a negative — and applies
-to positive and negative results alike, so it narrows scope rather than
-explaining a finding away.
+applicable 6A, 6B, or 6F result to `insufficient` — never to a negative — and
+applies to positive and negative results alike, so it narrows scope rather than
+explaining a finding away. 6F is gated at a tighter threshold than the others
+because a beauty filter does not merely add noise to its measurement: it
+displaces cheeks and mouth corners independently of the underlying muscle,
+which is the exact signature 6F reads as decoupling.
 
 Layer 6C includes a dataset specification and manifest validator. It requires
 documented ML-training permission and prevents source media, derivation groups,
@@ -52,3 +60,12 @@ so it does not share a failure mode with 6C, a learned classifier that may pick
 up the same appearance cues. It also excludes illumination continuity, which is
 6A's measurement. Two providers that fail together are one voice at Layer 10
 regardless of how they are packaged.
+
+6F is independent of 6E on the same grounds. 6E looks for the seam where
+generated content was joined; 6F looks for the physiology that should exist
+behind it. A perfectly blended boundary defeats 6E and leaves 6F untouched,
+because no amount of blending invents a zygomaticus contraction in cheek pixels
+that were never regenerated. 6F is likewise distinct from 6B: 6B asks whether
+landmark geometry is self-consistent over time, while 6F asks whether two
+regions move together as muscle requires. A region-limited edit can keep each
+region internally coherent while breaking the relationship between them.

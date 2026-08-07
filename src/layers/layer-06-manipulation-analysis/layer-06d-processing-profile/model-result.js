@@ -39,6 +39,18 @@ const CONSUMER_ENVELOPES = Object.freeze({
     reason:
       'Facial geometry reshaping or skin smoothing was detected at a strength that alters the same landmark topology this provider measures.',
   }),
+  // Cheek slimming and mouth reshaping are the two most common beauty-filter
+  // operations, and they act directly on the corner and cheek displacements
+  // 6F derives its coupling from. The threshold is tighter than facial
+  // mapping's because a filter does not merely add noise here: it drives the
+  // cheek independently of the mouth, which is the exact signature 6F reads as
+  // decoupling.
+  perioral_coupling: Object.freeze({
+    blockingSignatures: Object.freeze(['geometric_warp', 'local_smoothing']),
+    threshold: 0.25,
+    reason:
+      'Facial geometry reshaping or skin smoothing was detected at a strength that displaces cheeks and mouth corners independently of the underlying musculature, which this provider would otherwise read as decoupling.',
+  }),
 });
 
 const VALID_STATUSES = new Set(Object.values(PROCESSING_PROFILE_STATUS));
