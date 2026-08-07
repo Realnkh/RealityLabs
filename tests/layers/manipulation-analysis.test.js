@@ -21,6 +21,7 @@ const EXPECTED_METHODS = [
   'processing_profile_analyzer',
   'composite_boundary_consistency_analysis',
   'perioral_coupling_model',
+  'periocular_coupling_model',
 ];
 
 test('Layer 6 returns one evidence record per subprovider, in a stable order', async () => {

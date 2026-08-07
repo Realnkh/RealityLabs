@@ -1,4 +1,4 @@
-// Coupling statistics for Layer 6F.
+// Coupling measurement for Layer 6F.
 //
 // "Perioral" simply means "around the mouth".
 //
@@ -19,91 +19,21 @@
 // talking in a flat tone opens and closes their mouth constantly with almost
 // still cheeks, and that is perfectly normal.
 //
-// So every measurement here keys on corner elevation and lateral retraction,
-// never on opening. Confusing the two would make this layer fire on ordinary
-// speech, which is exactly the failure mode that destroys specificity.
+// So every measurement here keys on corner elevation, never on opening.
+// Confusing the two would make this layer fire on ordinary speech, which is
+// exactly the failure mode that destroys specificity.
 //
-// All functions are pure and operate on short numeric series -- one value per
-// analysed frame, already derived inside the renderer. No landmark coordinates
-// reach this module.
+// The generic statistics live in src/shared/series-statistics.js; only the
+// anatomical meaning belongs here. No landmark coordinates reach this module --
+// every series is a displacement already derived inside the renderer.
 
-// Sample standard deviation. Returns 0 for a constant series.
-function standardDeviation(series) {
-  if (series.length < 2) return 0;
-  const mean = series.reduce((sum, value) => sum + value, 0) / series.length;
-  const variance =
-    series.reduce((sum, value) => sum + (value - mean) ** 2, 0) /
-    (series.length - 1);
-  return Math.sqrt(Math.max(0, variance));
-}
+const {
+  standardDeviation,
+  correlationAtLag,
+  bestLag,
+  excursion,
+} = require('../../../shared/series-statistics');
 
-// Pearson correlation: +1 the two series rise and fall together, 0 unrelated,
-// -1 exact opposites. Returns null when either series is flat, because a
-// constant has no direction to agree with -- that is a distinct finding, not a
-// correlation of zero.
-function correlation(a, b) {
-  if (a.length !== b.length || a.length < 3) return null;
-
-  const meanA = a.reduce((sum, value) => sum + value, 0) / a.length;
-  const meanB = b.reduce((sum, value) => sum + value, 0) / b.length;
-
-  let covariance = 0;
-  let varianceA = 0;
-  let varianceB = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    const da = a[i] - meanA;
-    const db = b[i] - meanB;
-    covariance += da * db;
-    varianceA += da * da;
-    varianceB += db * db;
-  }
-
-  if (varianceA <= 1e-12 || varianceB <= 1e-12) return null;
-  const r = covariance / Math.sqrt(varianceA * varianceB);
-  return Math.min(1, Math.max(-1, r));
-}
-
-// Shifts `b` by `lag` frames relative to `a` and correlates the overlap.
-// A positive lag means b trails a.
-function correlationAtLag(a, b, lag) {
-  if (lag === 0) return correlation(a, b);
-  const length = a.length - Math.abs(lag);
-  if (length < 3) return null;
-
-  const slicedA = lag > 0 ? a.slice(0, length) : a.slice(-lag, -lag + length);
-  const slicedB = lag > 0 ? b.slice(lag, lag + length) : b.slice(0, length);
-  return correlation(slicedA, slicedB);
-}
-
-// The lag at which two series agree best.
-//
-// One muscle contraction drives both the corner and the cheek, so genuine
-// coupling peaks at zero lag. A mouth region regenerated from audio and
-// composited onto untouched footage has no reason to align with whatever the
-// original cheeks were doing, so its best agreement drifts off zero or never
-// becomes strong at all.
-function bestLag(a, b, maxLag = 4) {
-  let best = { lag: 0, r: null };
-  for (let lag = -maxLag; lag <= maxLag; lag += 1) {
-    const r = correlationAtLag(a, b, lag);
-    if (r === null) continue;
-    if (best.r === null || r > best.r) best = { lag, r };
-  }
-  return best;
-}
-
-// Peak-to-trough range, used to ask whether the subject moved enough for the
-// question to be answerable at all.
-function excursion(series) {
-  if (series.length === 0) return 0;
-  return Math.max(...series) - Math.min(...series);
-}
-
-// The core measurement.
-//
-// Returns the coupling evidence, or a reason the question could not be asked.
-// Deliberately reports rather than judges: thresholds live in the provider so
-// this stays a measurement module.
 function measureCoupling({
   cornerElevation,
   cheekElevation,
@@ -118,10 +48,6 @@ function measureCoupling({
     throw new Error('All coupling series must have the same length');
   }
 
-  const cornerExcursion = excursion(cornerElevation);
-  const cheekSd = standardDeviation(cheekElevation);
-  const cornerSd = standardDeviation(cornerElevation);
-
   const zygomatic = bestLag(cornerElevation, cheekElevation, maxLag);
   const nasolabial = nasolabialDepth
     ? bestLag(cornerElevation, nasolabialDepth, maxLag)
@@ -131,12 +57,12 @@ function measureCoupling({
     frameCount: cornerElevation.length,
     // How much the corners actually moved. Below the provider's floor there is
     // no zygomaticus activity to check and the layer abstains.
-    cornerExcursion,
-    cornerVariability: cornerSd,
+    cornerExcursion: excursion(cornerElevation),
+    cornerVariability: standardDeviation(cornerElevation),
     // A cheek that does not move at all while the corners do is the signature
     // of a region-limited edit: the mouth was regenerated, the cheeks are
     // untouched source pixels.
-    cheekVariability: cheekSd,
+    cheekVariability: standardDeviation(cheekElevation),
     // Correlation at zero lag is the physically meaningful one; the best-lag
     // pair says whether agreement exists at all and whether it is on time.
     zygomaticCorrelation: correlationAtLag(cornerElevation, cheekElevation, 0),
@@ -153,11 +79,4 @@ function measureCoupling({
   };
 }
 
-module.exports = {
-  standardDeviation,
-  correlation,
-  correlationAtLag,
-  bestLag,
-  excursion,
-  measureCoupling,
-};
+module.exports = { measureCoupling };

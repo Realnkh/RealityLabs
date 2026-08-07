@@ -102,6 +102,13 @@ function normalizePerioralCouplingResult(value) {
     frameFingerprint: boundedText(value.frameFingerprint, 128),
     sequenceFingerprint: boundedText(value.sequenceFingerprint, 128),
     sampledAt: Number.isFinite(Number(value.sampledAt)) ? Number(value.sampledAt) : 0,
+    // Needed to convert the physiological lag tolerance from milliseconds into
+    // frames. Absent is legal; the provider then falls back and records that
+    // the tolerance was assumed.
+    frameRate:
+      typeof value.frameRate === 'number'
+        ? boundedNumber(value.frameRate, 1, 240)
+        : null,
     confidence: boundedNumber(value.confidence, 0, 1),
     testedScope: boundedText(
       value.testedScope,

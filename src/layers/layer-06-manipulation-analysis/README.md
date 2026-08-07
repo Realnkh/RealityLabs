@@ -27,6 +27,11 @@ Submodules may include:
   region-limited edits that regenerate the mouth while leaving the cheeks as
   untouched source pixels; keys on corner elevation rather than jaw opening, and
   abstains when the corners barely move
+- **Layer 6G: Periocular Coupling** — tests whether brow raising carries the
+  forehead corrugation that frontalis makes unavoidable, and whether both
+  eyelids blink together, catching swaps whose mask stops at the eyebrows and
+  leaves the forehead as untouched source; keys on brow elevation rather than
+  lowering, and abstains when the brows are never raised
 - Image and video forensics
 - Audio and speaker forensics
 - Document and web-structure analysis
@@ -69,3 +74,13 @@ that were never regenerated. 6F is likewise distinct from 6B: 6B asks whether
 landmark geometry is self-consistent over time, while 6F asks whether two
 regions move together as muscle requires. A region-limited edit can keep each
 region internally coherent while breaking the relationship between them.
+
+6F and 6G are the weakest pairing in this set and should be read as such. Both
+derive displacement from landmarks and both are suppressed by the same filter
+signatures, so they share failure modes and are not two independent voices at
+Layer 10 in the way 6A and 6C are. What they do give is coverage of different
+*attacks*: 6F reads the mouth-cheek link that lip-sync breaks, 6G the
+brow-forehead link that a swap masked at the eyebrows breaks. A lip-sync edit
+leaves the upper face untouched and 6G stays silent; a swap masked at the brows
+leaves the mouth-cheek relationship intact and 6F may stay silent. Treat a
+result from both as one strong signal rather than two.

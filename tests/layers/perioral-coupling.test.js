@@ -9,15 +9,18 @@ const {
 } = require(
   '../../src/layers/layer-06-manipulation-analysis/layer-06f-perioral-coupling/model-result'
 );
+const { measureCoupling } = require(
+  '../../src/layers/layer-06-manipulation-analysis/layer-06f-perioral-coupling/coupling'
+);
+// The generic statistics moved to shared infrastructure so 6F and 6G do not
+// each carry their own correlation implementation.
 const {
   correlation,
   correlationAtLag,
   bestLag,
   standardDeviation,
-  measureCoupling,
-} = require(
-  '../../src/layers/layer-06-manipulation-analysis/layer-06f-perioral-coupling/coupling'
-);
+  framesForMilliseconds,
+} = require('../../src/shared/series-statistics');
 
 function observation() {
   return {
@@ -432,4 +435,79 @@ test('measurement is deterministic', () => {
   const a = measureCoupling(lipSyncSeries());
   const b = measureCoupling(lipSyncSeries());
   assert.deepEqual(a, b);
+});
+
+// A tolerance written in frames silently means different things at different
+// capture rates, so it is stated in time and converted.
+test('lag tolerance is derived from frame rate, not assumed in frames', () => {
+  assert.equal(framesForMilliseconds(70, 30, 2), 2);
+  assert.equal(framesForMilliseconds(70, 60, 2), 4);
+  assert.equal(framesForMilliseconds(70, 120, 2), 8);
+  // Unknown frame rate falls back rather than guessing.
+  assert.equal(framesForMilliseconds(70, null, 2), 2);
+  assert.equal(framesForMilliseconds(70, 0, 2), 2);
+  // Never rounds down to zero, which would demand exact sample alignment.
+  assert.equal(framesForMilliseconds(5, 24, 2), 1);
+});
+
+test('the record states whether the lag tolerance was assumed', async () => {
+  const withRate = await evaluate(
+    analysisFor(lipSyncSeries(), { frameRate: 60, confidence: 0.7 })
+  );
+  assert.equal(withRate.details.lagToleranceAssumed, false);
+  assert.equal(withRate.details.lagToleranceFrames, 4);
+
+  const withoutRate = await evaluate(analysisFor(lipSyncSeries()));
+  assert.equal(withoutRate.details.lagToleranceAssumed, true);
+  assert.equal(withoutRate.details.lagToleranceFrames, 2);
+});
+
+// Re-deriving the metrics and then ignoring a flat contradiction would only be
+// pretending to verify.
+test('a verdict contradicted by its own series is refused', async () => {
+  // Claims intact coupling while supplying decoupled series.
+  const falseClean = await evaluate(
+    analysisFor(lipSyncSeries(), {
+      status: 'no_decoupling_detected',
+      confidence: 0.9,
+    })
+  );
+  assert.equal(falseClean.result, 'perioral_coupling_analysis_invalid');
+  assert.equal(falseClean.details.providerStatus, 'contradicted_by_derived_metrics');
+  assert.match(falseClean.details.contradiction, /intact coupling/);
+
+  // Claims intact coupling while the cheek never moved at all.
+  const frozenClean = await evaluate(
+    analysisFor(frozenCheekSeries(), {
+      status: 'no_decoupling_detected',
+      confidence: 0.9,
+    })
+  );
+  assert.equal(frozenClean.details.providerStatus, 'contradicted_by_derived_metrics');
+  assert.match(frozenClean.details.contradiction, /never moved/);
+
+  // Claims decoupling while the cheek plainly tracked the corners.
+  const falseAlarm = await evaluate(
+    analysisFor(authenticSeries(), {
+      status: 'decoupling_detected',
+      confidence: 0.9,
+    })
+  );
+  assert.equal(falseAlarm.details.providerStatus, 'contradicted_by_derived_metrics');
+  assert.match(falseAlarm.details.contradiction, /tracked the corners/);
+});
+
+test('a verdict consistent with its series passes the contradiction check', async () => {
+  const genuine = await evaluate(
+    analysisFor(authenticSeries(), {
+      status: 'no_decoupling_detected',
+      confidence: 0.7,
+    })
+  );
+  assert.equal(genuine.result, 'no_perioral_decoupling_detected');
+
+  const flagged = await evaluate(
+    analysisFor(lipSyncSeries(), { status: 'decoupling_detected', confidence: 0.7 })
+  );
+  assert.equal(flagged.result, 'possible_perioral_decoupling');
 });

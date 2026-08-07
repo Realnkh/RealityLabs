@@ -51,6 +51,17 @@ const CONSUMER_ENVELOPES = Object.freeze({
     reason:
       'Facial geometry reshaping or skin smoothing was detected at a strength that displaces cheeks and mouth corners independently of the underlying musculature, which this provider would otherwise read as decoupling.',
   }),
+  // Forehead smoothing is the most common beauty-filter operation of all, and
+  // it does not merely degrade this measurement -- it erases the forehead
+  // corrugation the provider reads, leaving brows that rise above a
+  // permanently smooth forehead. That is indistinguishable from the swap
+  // signature, so the threshold is the tightest of any consumer.
+  periocular_coupling: Object.freeze({
+    blockingSignatures: Object.freeze(['local_smoothing', 'geometric_warp']),
+    threshold: 0.2,
+    reason:
+      'Skin smoothing or geometry reshaping was detected at a strength that suppresses forehead corrugation, which this provider would otherwise read as brow motion decoupled from the forehead.',
+  }),
 });
 
 const VALID_STATUSES = new Set(Object.values(PROCESSING_PROFILE_STATUS));

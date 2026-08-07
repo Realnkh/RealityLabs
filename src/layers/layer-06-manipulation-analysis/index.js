@@ -14,6 +14,7 @@ const compositeBoundaryConsistency = require(
   './layer-06e-composite-boundary-consistency'
 );
 const perioralCoupling = require('./layer-06f-perioral-coupling');
+const periocularCoupling = require('./layer-06g-periocular-coupling');
 
 async function evaluate(context) {
   const { observation, normalized } = context;
@@ -63,6 +64,10 @@ async function evaluate(context) {
     ...context,
     processingEnvelope: envelopeFor('perioral_coupling'),
   });
+  const periocularCouplingEvidence = await periocularCoupling.evaluate({
+    ...context,
+    processingEnvelope: envelopeFor('periocular_coupling'),
+  });
   return [
     telemetryEvidence,
     lightingEvidence,
@@ -71,6 +76,7 @@ async function evaluate(context) {
     processingProfileEvidence,
     compositeBoundaryEvidence,
     perioralCouplingEvidence,
+    periocularCouplingEvidence,
   ];
 }
 

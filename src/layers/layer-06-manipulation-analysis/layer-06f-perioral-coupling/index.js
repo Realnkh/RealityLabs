@@ -4,6 +4,7 @@ const {
   normalizePerioralCouplingResult,
 } = require('./model-result');
 const { measureCoupling } = require('./coupling');
+const { framesForMilliseconds } = require('../../../shared/series-statistics');
 
 const RESULT_FRESHNESS_MS = 10_000;
 
@@ -20,10 +21,53 @@ const THRESHOLDS = Object.freeze({
   // Genuine coupling is strong. Real faces measured on this scale should sit
   // well above it; this is the line under which agreement is treated as absent.
   minZygomaticCorrelation: 0.35,
-  // One muscle drives both, so agreement should peak at zero lag.
-  maxPlausibleLagFrames: 2,
+  // One contraction drives corner and cheek at once, so any delay should be
+  // near zero *in time*. Stated in milliseconds because a frame count silently
+  // means different things at 24, 30, and 60 fps.
+  maxPlausibleLagMs: 70,
+  defaultMaxLagFrames: 2,
   minFrames: 24,
 });
+
+// Does the model's own status contradict what its series actually show?
+//
+// The sibling providers classify from the reported status, and so does this
+// one -- classification is the model's job. But a provider that re-derives the
+// metrics and then ignores a flat contradiction is only pretending to verify.
+// A worker reporting "no decoupling" while supplying series with no coupling in
+// them is broken or hostile, and either way its verdict cannot be forwarded.
+function contradiction(status, measured, maxLagFrames) {
+  if (!measured) return null;
+
+  const correlated =
+    Number.isFinite(measured.zygomaticCorrelation) &&
+    measured.zygomaticCorrelation >= THRESHOLDS.minZygomaticCorrelation;
+  const onTime =
+    Number.isFinite(measured.zygomaticBestLag) &&
+    Math.abs(measured.zygomaticBestLag) <= maxLagFrames;
+  const cheekFrozen = measured.cheekVariability < THRESHOLDS.frozenCheekVariability;
+
+  if (status === PERIORAL_COUPLING_STATUS.NO_DECOUPLING_DETECTED) {
+    // Claiming intact coupling requires coupling to be present, on time, and a
+    // cheek that actually moved.
+    if (cheekFrozen) return 'reported intact coupling while the cheek never moved';
+    if (!correlated) {
+      return `reported intact coupling while zygomatic correlation was ${measured.zygomaticCorrelation}`;
+    }
+    if (!onTime) {
+      return `reported intact coupling while agreement peaked ${measured.zygomaticBestLag} frames off zero`;
+    }
+  }
+
+  if (status === PERIORAL_COUPLING_STATUS.DECOUPLING_DETECTED) {
+    // Claiming decoupling requires the coupling to be absent.
+    if (correlated && onTime && !cheekFrozen) {
+      return `reported decoupling while the cheek tracked the corners at ${measured.zygomaticCorrelation}`;
+    }
+  }
+
+  return null;
+}
 
 const BASE_LIMITATIONS = Object.freeze([
   'Mouth opening is jaw-driven and is not expected to move the cheeks; only corner elevation is tested.',
@@ -96,10 +140,13 @@ function insufficientEvidence({
 // The worker may report its own metrics, but a provider that trusts a model's
 // self-assessment cannot detect a broken or hostile worker, so the series are
 // the authority whenever they exist.
-function derivedMetrics(analysis) {
+function derivedMetrics(analysis, maxLag) {
   const { cornerElevation, cheekElevation, nasolabialDepth, mouthOpening } =
     analysis.series;
   if (!cornerElevation || !cheekElevation) return null;
+  // Series of differing lengths cannot be compared sample-for-sample. Dropping
+  // to the shortest would silently align the wrong frames, so the mismatch is
+  // treated as unverifiable rather than repaired.
   if (cornerElevation.length !== cheekElevation.length) return null;
   if (nasolabialDepth && nasolabialDepth.length !== cornerElevation.length) {
     return null;
@@ -113,6 +160,7 @@ function derivedMetrics(analysis) {
     cheekElevation,
     nasolabialDepth,
     mouthOpening,
+    maxLag,
   });
 }
 
@@ -192,7 +240,17 @@ async function evaluate({ observation, normalized, processingEnvelope }) {
     });
   }
 
-  const measured = derivedMetrics(analysis);
+  // The lag tolerance is physiological and therefore expressed in time. When
+  // the worker does not report a frame rate the frame-count fallback is used
+  // and the record says the tolerance was assumed.
+  const frameRate = analysis.frameRate;
+  const maxLagFrames = framesForMilliseconds(
+    THRESHOLDS.maxPlausibleLagMs,
+    frameRate,
+    THRESHOLDS.defaultMaxLagFrames
+  );
+
+  const measured = derivedMetrics(analysis, maxLagFrames);
 
   // Without series the provider cannot verify the worker's claim, so it
   // declines rather than forwarding an unverifiable verdict.
@@ -234,6 +292,18 @@ async function evaluate({ observation, normalized, processingEnvelope }) {
         details: { metrics: measured },
       });
     }
+
+    const disagreement = contradiction(analysis.status, measured, maxLagFrames);
+    if (disagreement) {
+      return insufficientEvidence({
+        observation,
+        analysis,
+        result: 'perioral_coupling_analysis_invalid',
+        limitation: `The model's verdict contradicts its own series: ${disagreement}.`,
+        providerStatus: 'contradicted_by_derived_metrics',
+        details: { metrics: measured, contradiction: disagreement },
+      });
+    }
   }
 
   const classification = classificationFor(analysis.status);
@@ -260,6 +330,8 @@ async function evaluate({ observation, normalized, processingEnvelope }) {
       // Provider-derived where series were supplied, model-reported otherwise.
       metrics: measured ?? analysis.metrics,
       metricsSource: measured ? 'provider_derived' : 'model_reported',
+      lagToleranceFrames: maxLagFrames,
+      lagToleranceAssumed: !Number.isFinite(frameRate),
       thresholdsCalibrated: false,
       rawLandmarksRetained: false,
       identityInferencePerformed: false,
