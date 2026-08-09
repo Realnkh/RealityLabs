@@ -36,7 +36,10 @@ Details and rationale for each are in `CLAUDE.md`:
 8. Policy consumes evidence; it never rewrites evidence.
 9. Preserve the Electron security posture in `desktop/main.js`: trusted-sender checks on
    every IPC handler, payload re-validation, sandbox/contextIsolation, and the
-   single-use armed capture-consent flow.
+   single-use armed capture-consent flow. The lab window is trusted for its own
+   channels only — `assertOverlaySender` and `assertLabSender` are not interchangeable.
+10. Training-corpus tooling records decisions about files; it never copies or rewrites
+    media, and manifest rows stay `training_permission=unconfirmed` until attested.
 
 ## Conventions
 

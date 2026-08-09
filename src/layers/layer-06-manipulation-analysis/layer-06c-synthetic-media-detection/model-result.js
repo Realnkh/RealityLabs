@@ -136,6 +136,9 @@ function normalizeSyntheticMediaModelResult(value) {
       240,
       'Current rendered screen frame'
     ),
+    // The region this result was computed over, as claimed by the renderer. The
+    // provider validates it against the bound points of interest before using it.
+    testedPointOfInterestId: boundedText(value.testedPointOfInterestId, 128) || null,
     contentType: boundedText(value.contentType, 80, 'unknown'),
     model: {
       name: boundedText(

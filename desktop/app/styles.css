@@ -216,6 +216,7 @@ button {
 }
 
 .monitor-card,
+.inspect-card,
 .assessment-card {
   border: 1px solid rgba(224, 244, 251, 0.22);
   border-radius: 28px;
@@ -235,6 +236,74 @@ button {
 
 .assessment-card {
   padding: 15px;
+}
+
+.inspect-card {
+  padding: 15px;
+}
+
+.secondary-button {
+  display: flex;
+  width: 100%;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  cursor: pointer;
+  border: 1px solid rgba(224, 244, 251, 0.26);
+  border-radius: 999px;
+  background: rgba(224, 244, 251, 0.07);
+  color: #e0f4fb;
+  font-size: 11px;
+  font-weight: 700;
+  transition:
+    transform 130ms ease,
+    background 130ms ease;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: rgba(224, 244, 251, 0.12);
+  transform: translateY(-1px);
+}
+
+.secondary-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.secondary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.asset-detail {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(224, 244, 251, 0.14);
+  border-radius: 14px;
+  background: rgba(8, 30, 42, 0.28);
+}
+
+.asset-detail dt {
+  color: rgba(224, 244, 251, 0.56);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.asset-detail dd {
+  margin: 0;
+  color: #e0f4fb;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.asset-detail dd.contradiction {
+  color: #ff9b9b;
+  font-weight: 700;
 }
 
 .section-heading {

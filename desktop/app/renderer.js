@@ -1,8 +1,12 @@
 const bridge = window.realityLens;
 const poiDiscovery = window.PoiDiscovery;
+const frameHash = window.FrameHash;
 
 const ACTIVE_SCAN_DELAY_MS = 3_000;
 const STABLE_SCAN_DELAY_MS = 8_000;
+// Kept in the renderer alongside the pixels. Only the hashes are sent, and
+// Layer 4 decides what the distances between them mean.
+const PERCEPTUAL_HISTORY_LIMIT = 32;
 
 const state = {
   sources: [],
@@ -12,7 +16,9 @@ const state = {
   sampling: false,
   sampleTimer: null,
   previousFingerprint: '',
+  perceptualHistory: [],
   stableScanCount: 0,
+  inspecting: false,
   collapsed: true,
 };
 
@@ -24,6 +30,7 @@ const elements = {
   barPrivacyText: document.querySelector('#barPrivacyText'),
   collapseButton: document.querySelector('#collapseButton'),
   closeButton: document.querySelector('#closeButton'),
+  labButton: document.querySelector('#labButton'),
   refreshSourcesButton: document.querySelector('#refreshSourcesButton'),
   sourceSelect: document.querySelector('#sourceSelect'),
   previewWrap: document.querySelector('.preview-wrap'),
@@ -36,6 +43,9 @@ const elements = {
   monitorBadge: document.querySelector('#monitorBadge'),
   monitorButton: document.querySelector('#monitorButton'),
   monitorButtonLabel: document.querySelector('#monitorButtonLabel'),
+  inspectButton: document.querySelector('#inspectButton'),
+  inspectButtonLabel: document.querySelector('#inspectButtonLabel'),
+  assetDetail: document.querySelector('#assetDetail'),
   assuranceBadge: document.querySelector('#assuranceBadge'),
   assessmentSummary: document.querySelector('#assessmentSummary'),
   claimList: document.querySelector('#claimList'),
@@ -68,8 +78,22 @@ function updateCompactBar() {
   elements.barPrivacyText.textContent = 'Screen idle';
 }
 
+// One observation is shown at a time. A live capture and a file inspection are
+// two different observations, and interleaving them in one panel would leave the
+// claim list describing something other than what the header says.
+function setInspectAvailability() {
+  const busy = state.monitoring || state.inspecting;
+  elements.inspectButton.disabled = busy;
+  elements.inspectButtonLabel.textContent = state.monitoring
+    ? 'Stop monitoring to inspect a file'
+    : state.inspecting
+      ? 'Reading…'
+      : 'Choose a file…';
+}
+
 function setMonitoringUi(isMonitoring) {
   state.monitoring = isMonitoring;
+  setInspectAvailability();
   elements.previewWrap.classList.toggle('monitoring', isMonitoring);
   elements.monitorBadge.classList.toggle('live', isMonitoring);
   elements.monitorBadge.classList.toggle('idle', !isMonitoring);
@@ -157,6 +181,7 @@ async function startMonitoring() {
     state.selectedSource = source;
     state.stream = stream;
     state.previousFingerprint = '';
+    state.perceptualHistory = [];
     state.stableScanCount = 0;
     elements.previewVideo.srcObject = stream;
     await elements.previewVideo.play();
@@ -196,6 +221,7 @@ function stopMonitoring() {
 
   state.stream = null;
   state.previousFingerprint = '';
+  state.perceptualHistory = [];
   state.stableScanCount = 0;
   elements.previewVideo.srcObject = null;
   elements.previewWrap.classList.remove('has-video');
@@ -267,6 +293,8 @@ async function summarizeFrame(video, canvas) {
     sampledAt: Date.now(),
     fingerprint: hexFromBuffer(hash),
     previousFingerprint: state.previousFingerprint,
+    perceptualHash: frameHash.perceptualHash({ luminance, width, height }),
+    recentPerceptualHashes: [...state.perceptualHistory],
     lumaMean: Number(mean.toFixed(2)),
     lumaVariance: Number(variance.toFixed(2)),
     edgeDensity: Number((edgeCount / count).toFixed(4)),
@@ -384,11 +412,16 @@ async function sampleFrame() {
       elements.previewVideo,
       elements.analysisCanvas
     );
-    const activity = frame.previousFingerprint
-      ? frame.previousFingerprint === frame.fingerprint
-        ? 'Stable'
-        : 'Detected'
-      : 'Baseline';
+    // Cadence is driven by the perceptual hash rather than the exact digest.
+    // A cursor blink or a ticking clock changes the digest but not the
+    // perceptual hash, so backing off on a still screen now actually happens.
+    const lastHash = state.perceptualHistory[0] || null;
+    const activity =
+      frame.perceptualHash && lastHash
+        ? frame.perceptualHash === lastHash
+          ? 'Stable'
+          : 'Detected'
+        : 'Baseline';
     state.stableScanCount =
       activity === 'Stable' ? state.stableScanCount + 1 : 0;
 
@@ -404,12 +437,20 @@ async function sampleFrame() {
         lumaMean: frame.lumaMean,
         lumaVariance: frame.lumaVariance,
         edgeDensity: frame.edgeDensity,
+        perceptualHash: frame.perceptualHash,
+        recentPerceptualHashes: frame.recentPerceptualHashes,
       },
       pointsOfInterest: frame.pointsOfInterest,
     });
     if (!state.monitoring) return;
 
     state.previousFingerprint = frame.fingerprint;
+    if (frame.perceptualHash) {
+      state.perceptualHistory = [
+        frame.perceptualHash,
+        ...state.perceptualHistory,
+      ].slice(0, PERCEPTUAL_HISTORY_LIMIT);
+    }
     elements.lastSample.textContent = new Date(
       frame.sampledAt
     ).toLocaleTimeString([], {
@@ -437,6 +478,75 @@ async function sampleFrame() {
   }
 }
 
+function formatBytes(byteLength) {
+  if (!Number.isFinite(byteLength)) return '—';
+  if (byteLength < 1024) return `${byteLength} B`;
+  if (byteLength < 1024 * 1024) return `${(byteLength / 1024).toFixed(1)} KB`;
+  return `${(byteLength / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderAssetDetail(fileName, asset) {
+  const rows = [
+    ['File', fileName],
+    ['Size', formatBytes(asset.byteLength)],
+    ['Container', asset.containerLabel || 'Not recognised'],
+    ['Digest', `${asset.digest.slice(0, 24)}…`],
+  ];
+
+  // Only an explicit false is a contradiction. Null means the comparison could
+  // not be made, which is shown as such rather than as agreement.
+  if (asset.containerMatchesExtension === false) {
+    rows.push([
+      'Declared',
+      `${asset.declaredExtension} contradicts the container`,
+    ]);
+  } else if (asset.containerMatchesExtension === null) {
+    rows.push(['Declared', 'Not comparable']);
+  }
+
+  elements.assetDetail.replaceChildren();
+  for (const [term, value] of rows) {
+    const dt = document.createElement('dt');
+    dt.textContent = term;
+    const dd = document.createElement('dd');
+    dd.textContent = value;
+    if (term === 'Declared' && asset.containerMatchesExtension === false) {
+      dd.classList.add('contradiction');
+    }
+    elements.assetDetail.append(dt, dd);
+  }
+  elements.assetDetail.hidden = false;
+}
+
+async function inspectFile() {
+  if (state.monitoring || state.inspecting) return;
+
+  state.inspecting = true;
+  setInspectAvailability();
+  try {
+    const result = await bridge.inspectFile();
+    if (!result?.inspected) return;
+
+    // A file observation has no sampled regions and no frame-to-frame activity;
+    // the screen telemetry is cleared rather than left showing the last capture.
+    elements.poiOverlay.replaceChildren();
+    elements.visualActivity.textContent = '—';
+    elements.lastSample.textContent = new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+
+    renderAssetDetail(result.fileName, result.asset);
+    renderAssessment(result);
+  } catch (error) {
+    setSummary(error.message || 'That file could not be inspected.');
+  } finally {
+    state.inspecting = false;
+    setInspectAvailability();
+  }
+}
+
 elements.sourceSelect.addEventListener('change', () => {
   state.selectedSource = selectedSourceFromControl();
   elements.monitorButton.disabled = !state.selectedSource;
@@ -460,7 +570,11 @@ elements.monitorButton.addEventListener('click', () => {
   else startMonitoring();
 });
 
+elements.inspectButton.addEventListener('click', inspectFile);
 elements.refreshSourcesButton.addEventListener('click', loadSources);
+elements.labButton.addEventListener('click', () => {
+  bridge.openLab().catch(() => {});
+});
 elements.collapseButton.addEventListener('click', () => setCollapsed(true));
 elements.collapsedOrb.addEventListener('click', () => setCollapsed(false));
 elements.closeButton.addEventListener('click', () => bridge.close());

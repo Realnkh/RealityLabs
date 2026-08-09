@@ -10,8 +10,12 @@ Windows-first project; use `npm.cmd` in this environment.
 npm.cmd install
 npm.cmd start        # launch the Electron overlay (electron .)
 npm.cmd test         # node --test — runs everything under tests/
-npm.cmd run check    # syntax-check main/preload/renderer, then run tests
+npm.cmd run check    # syntax-check every main/preload/renderer file, then run tests
 ```
+
+Two dev flags on `electron .`: `--debug-capture` logs permission decisions, and
+`--open-lab` opens the lab window at startup instead of waiting for the overlay
+button.
 
 Run a single test file or a single test:
 
@@ -40,13 +44,56 @@ from evidence records that each carry scope, confidence, and limitations.
 
 ### Request flow
 
-`desktop/renderer.js` samples a frame locally → IPC `analysis:evaluate-frame` →
-`desktop/main.js` sanitizes the payload → `src/orchestration/validation-session.js`.
+There are **two acquisition paths**, and they produce genuinely different
+evidence. Both converge on `src/orchestration/validation-session.js`.
+
+*Screen* — `desktop/renderer.js` samples a frame locally → IPC
+`analysis:evaluate-frame` → `desktop/main.js` sanitizes the payload. Binds a
+**perceptual fingerprint** at assurance **A0**.
+
+*File* — `desktop/main.js` reads a dialog-chosen file, digests it through
+`src/adapters/file-inspect`, and drops the bytes → IPC `inspect:open-file`. Binds
+a **cryptographic digest** at assurance **A1**. See
+[src/adapters/file-inspect/README.md](src/adapters/file-inspect/README.md).
+
+Layer 1 picks the binding from whether the request carries `asset` or `frame` and
+records which in `observation.bindingClass`. `observation.fingerprint` stays the
+canonical binding value either way, so the Layer 6 subproviders check their
+results against it unchanged.
 
 The orchestrator runs Layer 0 (policy) → Layer 1 (binds the observation) → Layer 2
 (normalizes), then fans out Layers 3–9 concurrently via `Promise.all` over a shared
 `providerContext`, flattens their evidence, and feeds Layer 10 (fusion) → Layer 11
-(response/receipt).
+(response/receipt). Layers 4 and 6 return arrays; everything is flattened before
+fusion.
+
+Opening a file is **not** a capture. `inspect:open-file` never touches
+`captureConsentArmed` or `selectedSourceId` — the native dialog is its own consent
+step, and the absolute path never crosses back to the renderer.
+
+### Second window: the lab
+
+`desktop/lab/` is a separate window holding a pipeline monitor and a labeling
+workbench. See [desktop/lab/README.md](desktop/lab/README.md). Two things matter
+when touching it:
+
+- It has its own preload and its own IPC channels. `assertOverlaySender` and
+  `assertLabSender` are distinct — capture, consent, and analysis stay bound to
+  the overlay, and the lab can never arm or start a capture.
+- `runValidationSession(request, { trace: true })` returns an execution trace
+  (`src/orchestration/trace.js`). Tracing is off unless the monitor is open; the
+  no-op tracer keeps both paths identical. The tracer reaches Layer 6 as plain
+  context data (`providerContext.tracer`) so no layer imports it. Traces live in
+  memory for the open monitor and are never written to disk.
+
+### Training data tooling
+
+`src/training/` supports the labeling workbench and is not part of the
+observation pipeline — it records decisions about files already on disk and
+writes only a manifest and a session log. Every manifest row exports as
+`training_permission=unconfirmed` until the user attests, so an unattested corpus
+cannot silently become a training set. See
+[src/training/README.md](src/training/README.md).
 
 ### Evidence contract
 
@@ -84,7 +131,9 @@ Every rejection path returns `insufficient` with `confidence: null` — never a 
 These are enforced by tests and easy to break silently:
 
 - **Layers never import each other.** They communicate through `src/contracts` via the
-  orchestrator. Subproviders are imported only by their parent layer.
+  orchestrator. Subproviders are imported only by their parent layer. The tracer is
+  injected as context data for the same reason — a layer that imported it would be
+  depending on the orchestrator.
 - **Never promote a negative or consistent result into proof of authenticity,
   identity, or liveness.** "No signal detected under these tests" is the ceiling.
   Result strings must not imply authenticity.
@@ -93,7 +142,9 @@ These are enforced by tests and easy to break silently:
 - **Raw pixels, patch tensors, embeddings, face crops, and landmark coordinates stay
   inside the renderer.** Only sanitized findings, bounded regions, aggregate metrics,
   and model metadata cross into the main process. Nothing raw is retained or written
-  to disk.
+  to disk. This covers traces too: a trace carries only what already crossed the
+  sanitization boundary, and `tests/orchestration/trace.test.js` walks the whole
+  object to enforce it.
 - **Layer 6C must not use provenance as a visual feature** — no C2PA, EXIF, file names,
   provider labels, or watermark APIs. Provenance is Layer 3's job, and mixing them
   destroys evidence independence.

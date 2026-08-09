@@ -1,4 +1,8 @@
-const { CLAIMS, createEvidence } = require('../../../contracts');
+const {
+  CLAIMS,
+  createEvidence,
+  resolvePointOfInterestId,
+} = require('../../../contracts');
 const {
   FACIAL_MAPPING_STATUS,
   normalizeFacialMappingModelResult,
@@ -153,6 +157,12 @@ async function evaluate({ observation, normalized, processingEnvelope }) {
     layer: '6B',
     claim: CLAIMS.MANIPULATION,
     method: 'facial_mapping_consistency_model',
+    // Attributed only after binding passed; a claimed region on a rejected
+    // result is not trusted.
+    pointOfInterestId: resolvePointOfInterestId(
+      observation,
+      analysis.testedPointOfInterestId
+    ),
     result: classification.result,
     evidenceClass: classification.evidenceClass,
     confidence: analysis.confidence,

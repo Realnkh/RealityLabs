@@ -1,4 +1,8 @@
-const { CLAIMS, createEvidence } = require('../../../contracts');
+const {
+  CLAIMS,
+  createEvidence,
+  resolvePointOfInterestId,
+} = require('../../../contracts');
 const {
   PROCESSING_PROFILE_STATUS,
   PROFILE_FRESHNESS_MS,
@@ -146,6 +150,12 @@ async function evaluate({ observation, normalized }) {
     layer: '6D',
     claim: CLAIMS.MANIPULATION,
     method: 'processing_profile_analyzer',
+    // Attributed only after binding passed; a claimed region on a rejected
+    // result is not trusted.
+    pointOfInterestId: resolvePointOfInterestId(
+      observation,
+      analysis.testedPointOfInterestId
+    ),
     result: classification.result,
     evidenceClass: classification.evidenceClass,
     confidence: analysis.confidence,

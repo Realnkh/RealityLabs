@@ -141,6 +141,9 @@ function normalizeFacialMappingModelResult(value) {
       240,
       'Visible faces in the current rendered screen observation'
     ),
+    // The region this result was computed over, as claimed by the renderer. The
+    // provider validates it against the bound points of interest before using it.
+    testedPointOfInterestId: boundedText(value.testedPointOfInterestId, 128) || null,
     model: {
       name: boundedText(value.model?.name, 120, 'facial-mapping-model'),
       version: boundedText(value.model?.version, 80, 'unversioned'),

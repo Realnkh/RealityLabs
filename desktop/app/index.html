@@ -58,6 +58,17 @@
 
           <div class="window-actions">
             <button
+              id="labButton"
+              class="icon-button"
+              type="button"
+              aria-label="Open Reality Lens Lab"
+              title="Pipeline monitor & labeling workbench"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4 15V9m4 6V4m4 11v-5m4 5V7" />
+              </svg>
+            </button>
+            <button
               id="collapseButton"
               class="icon-button"
               type="button"
@@ -153,6 +164,33 @@
             </button>
           </section>
 
+          <section class="inspect-card" aria-labelledby="inspectHeading">
+            <div class="section-heading compact">
+              <div>
+                <p class="eyebrow">Second path</p>
+                <h2 id="inspectHeading">Inspect a file</h2>
+              </div>
+              <span class="assurance-badge">A1</span>
+            </div>
+
+            <p class="helper">
+              A file gives exact bytes, so the observation binds by digest rather
+              than a perceptual fingerprint. Read once, retained never.
+            </p>
+
+            <button id="inspectButton" class="secondary-button" type="button">
+              <span class="button-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20">
+                  <path d="M4 3h7l5 5v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+                  <path d="M11 3v5h5" />
+                </svg>
+              </span>
+              <span id="inspectButtonLabel">Choose a file…</span>
+            </button>
+
+            <dl id="assetDetail" class="asset-detail" hidden></dl>
+          </section>
+
           <section class="assessment-card" aria-labelledby="assessmentHeading">
             <div class="section-heading compact">
               <div>
@@ -213,6 +251,7 @@
     </main>
 
     <script src="./poi-discovery.js"></script>
+    <script src="./frame-hash.js"></script>
     <script src="./renderer.js"></script>
   </body>
 </html>

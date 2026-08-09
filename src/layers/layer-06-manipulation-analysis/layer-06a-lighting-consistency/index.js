@@ -1,4 +1,8 @@
-const { CLAIMS, createEvidence } = require('../../../contracts');
+const {
+  CLAIMS,
+  createEvidence,
+  resolvePointOfInterestId,
+} = require('../../../contracts');
 const {
   LIGHTING_ANALYSIS_STATUS,
   normalizeLightingModelResult,
@@ -127,6 +131,12 @@ async function evaluate({ observation, normalized, processingEnvelope }) {
     layer: '6A',
     claim: CLAIMS.MANIPULATION,
     method: 'lighting_consistency_model',
+    // Attributed only after binding passed; a claimed region on a rejected
+    // result is not trusted.
+    pointOfInterestId: resolvePointOfInterestId(
+      observation,
+      analysis.testedPointOfInterestId
+    ),
     result: classification.result,
     evidenceClass: classification.evidenceClass,
     confidence: analysis.confidence,

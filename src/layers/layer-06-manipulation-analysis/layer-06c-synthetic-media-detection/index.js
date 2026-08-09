@@ -1,4 +1,8 @@
-const { CLAIMS, createEvidence } = require('../../../contracts');
+const {
+  CLAIMS,
+  createEvidence,
+  resolvePointOfInterestId,
+} = require('../../../contracts');
 const {
   SYNTHETIC_MEDIA_STATUS,
   normalizeSyntheticMediaModelResult,
@@ -133,6 +137,12 @@ async function evaluate({ observation, normalized }) {
     layer: '6C',
     claim: CLAIMS.MANIPULATION,
     method: 'synthetic_media_detection_model',
+    // Attributed only after binding passed; a claimed region on a rejected
+    // result is not trusted.
+    pointOfInterestId: resolvePointOfInterestId(
+      observation,
+      analysis.testedPointOfInterestId
+    ),
     result: classification.result,
     evidenceClass: classification.evidenceClass,
     confidence: analysis.confidence,

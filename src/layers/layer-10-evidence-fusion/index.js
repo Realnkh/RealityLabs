@@ -15,20 +15,75 @@ const CLAIM_ORDER = [
   CLAIMS.INTENT_CONSENT,
 ];
 
-function statusForEvidence(items) {
-  if (items.some((item) => item.evidenceClass === 'determinate_negative')) {
-    return ASSESSMENT_STATUS.DISPUTED;
+// Naming the rule that fired is part of the output, not a debugging aid. The
+// product's claim is that it explains itself, and "why is this unresolved" is
+// the question users actually ask.
+const DECISION_RULES = Object.freeze({
+  NO_PROVIDER_RESULT: 'no_provider_returned_a_result',
+  DETERMINATE_NEGATIVE: 'determinate_negative_present',
+  PROBABILISTIC_POSITIVE: 'probabilistic_positive_present',
+  DETERMINATE_POSITIVE: 'determinate_positive_present',
+  ALL_OUT_OF_SCOPE: 'every_record_out_of_scope',
+  NOTHING_MOVED_THE_CLAIM: 'nothing_moved_the_claim',
+});
+
+function countByClass(items) {
+  const counts = {};
+  for (const item of items) {
+    counts[item.evidenceClass] = (counts[item.evidenceClass] || 0) + 1;
   }
-  if (items.some((item) => item.evidenceClass === 'probabilistic_positive')) {
-    return ASSESSMENT_STATUS.SUSPICIOUS;
+  return counts;
+}
+
+// Precedence order is the fusion rule. A determinate failure outranks a
+// probabilistic signal, which outranks a determinate pass, because a decisive
+// contradiction is worth more than a supporting result within the same claim.
+function decide(items) {
+  const withClass = (evidenceClass) =>
+    items.filter((item) => item.evidenceClass === evidenceClass);
+
+  const determinateNegative = withClass('determinate_negative');
+  if (determinateNegative.length > 0) {
+    return {
+      status: ASSESSMENT_STATUS.DISPUTED,
+      rule: DECISION_RULES.DETERMINATE_NEGATIVE,
+      deciding: determinateNegative,
+    };
   }
-  if (items.some((item) => item.evidenceClass === 'determinate_positive')) {
-    return ASSESSMENT_STATUS.SUPPORTED;
+
+  const probabilisticPositive = withClass('probabilistic_positive');
+  if (probabilisticPositive.length > 0) {
+    return {
+      status: ASSESSMENT_STATUS.SUSPICIOUS,
+      rule: DECISION_RULES.PROBABILISTIC_POSITIVE,
+      deciding: probabilisticPositive,
+    };
   }
+
+  const determinatePositive = withClass('determinate_positive');
+  if (determinatePositive.length > 0) {
+    return {
+      status: ASSESSMENT_STATUS.SUPPORTED,
+      rule: DECISION_RULES.DETERMINATE_POSITIVE,
+      deciding: determinatePositive,
+    };
+  }
+
   if (items.every((item) => item.evidenceClass === 'out_of_scope')) {
-    return ASSESSMENT_STATUS.NOT_APPLICABLE;
+    return {
+      status: ASSESSMENT_STATUS.NOT_APPLICABLE,
+      rule: DECISION_RULES.ALL_OUT_OF_SCOPE,
+      deciding: items,
+    };
   }
-  return ASSESSMENT_STATUS.UNRESOLVED;
+
+  // Records arrived, but none of them moved the claim in either direction.
+  // No record is responsible, so none is named — the shortfall is the reason.
+  return {
+    status: ASSESSMENT_STATUS.UNRESOLVED,
+    rule: DECISION_RULES.NOTHING_MOVED_THE_CLAIM,
+    deciding: [],
+  };
 }
 
 function explanationFor(claim, status) {
@@ -58,15 +113,19 @@ async function evaluate({ evidence }) {
         claim,
         status: ASSESSMENT_STATUS.UNRESOLVED,
         explanation: 'No evidence provider returned a result for this claim.',
+        decisionRule: DECISION_RULES.NO_PROVIDER_RESULT,
       });
     }
 
-    const status = statusForEvidence(claimEvidence);
+    const { status, rule, deciding } = decide(claimEvidence);
     return createAssessment({
       claim,
       status,
       explanation: explanationFor(claim, status),
       evidenceIds: claimEvidence.map((item) => item.evidenceId),
+      decidingEvidenceIds: deciding.map((item) => item.evidenceId),
+      decisionRule: rule,
+      evidenceClassCounts: countByClass(claimEvidence),
       assuranceLevel: claimEvidence.reduce(
         (level, item) => (item.assuranceLevel > level ? item.assuranceLevel : level),
         'A0'
@@ -75,5 +134,4 @@ async function evaluate({ evidence }) {
   });
 }
 
-module.exports = { evaluate };
-
+module.exports = { DECISION_RULES, evaluate };

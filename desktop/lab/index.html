@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reality Lens Lab</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="lab-shell">
+      <header class="lab-bar">
+        <div class="lab-brand">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span class="brand-copy">
+            <strong>Reality Lens Lab</strong>
+            <small>Pipeline monitor &amp; labeling workbench</small>
+          </span>
+        </div>
+
+        <nav class="tab-strip" aria-label="Lab sections">
+          <button
+            id="monitorTabButton"
+            class="tab-button active"
+            type="button"
+            aria-selected="true"
+          >
+            Pipeline monitor
+          </button>
+          <button
+            id="logTabButton"
+            class="tab-button"
+            type="button"
+            aria-selected="false"
+          >
+            Live log
+          </button>
+          <button
+            id="trainerTabButton"
+            class="tab-button"
+            type="button"
+            aria-selected="false"
+          >
+            Labeling workbench
+          </button>
+        </nav>
+
+        <div class="lab-bar-actions">
+          <label class="switch" for="tracingToggle">
+            <input id="tracingToggle" type="checkbox" checked />
+            <span>Capture traces</span>
+          </label>
+          <span id="liveDot" class="live-dot idle" aria-hidden="true"></span>
+        </div>
+      </header>
+
+      <section id="monitorTab" class="tab-panel" aria-label="Pipeline monitor">
+        <div class="monitor-grid">
+          <aside class="stream-rail">
+            <div class="rail-head">
+              <h2>Observations</h2>
+              <span id="streamCount" class="pill">0</span>
+            </div>
+
+            <div class="probe-box">
+              <label for="probeScenario">Probe the pipeline</label>
+              <select id="probeScenario"></select>
+              <p id="probeSummary" class="hint"></p>
+              <button id="runProbeButton" class="ghost-button" type="button">
+                Run probe observation
+              </button>
+              <p class="hint faint">
+                A probe is synthetic input. It never reads your screen.
+              </p>
+            </div>
+
+            <ul id="observationList" class="observation-list" aria-live="polite">
+              <li class="empty-row">
+                Start monitoring in the overlay, or run a probe.
+              </li>
+            </ul>
+
+            <button id="clearHistoryButton" class="text-button" type="button">
+              Clear history
+            </button>
+          </aside>
+
+          <main class="pipeline-pane">
+            <header class="pane-head">
+              <div>
+                <p id="traceEyebrow" class="eyebrow">Nothing observed yet</p>
+                <h2 id="traceTitle">Pipeline</h2>
+              </div>
+              <div id="traceMeta" class="head-meta"></div>
+            </header>
+
+            <section class="timeline-block" aria-label="Stage timeline">
+              <div class="block-head">
+                <h3>Execution timeline</h3>
+                <span class="hint faint" id="timelineScale"></span>
+              </div>
+              <div id="timeline" class="timeline"></div>
+            </section>
+
+            <div id="waveStack" class="wave-stack"></div>
+          </main>
+
+          <aside class="detail-rail">
+            <div id="stageDetail" class="stage-detail">
+              <p class="empty-note">
+                Select a layer to read the evidence it emitted.
+              </p>
+            </div>
+            <div id="claimPanel" class="claim-panel"></div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="logTab" class="tab-panel hidden" aria-label="Live log">
+        <div class="log-pane">
+          <header class="log-head">
+            <div class="log-filters" role="group" aria-label="Log filters">
+              <button class="filter-button active" type="button" data-filter="all">
+                All
+              </button>
+              <button class="filter-button" type="button" data-filter="models">
+                Models &amp; regions
+              </button>
+              <button class="filter-button" type="button" data-filter="evidence">
+                Evidence
+              </button>
+              <button class="filter-button" type="button" data-filter="claims">
+                Claims
+              </button>
+            </div>
+            <input
+              id="logSearch"
+              type="text"
+              maxlength="80"
+              placeholder="Filter text…"
+            />
+            <div class="spacer"></div>
+            <label class="switch" for="logFollow">
+              <input id="logFollow" type="checkbox" checked />
+              <span>Follow</span>
+            </label>
+            <button id="logCopyButton" class="ghost-button" type="button">
+              Copy
+            </button>
+            <button id="logClearButton" class="ghost-button" type="button">
+              Clear
+            </button>
+          </header>
+
+          <div id="logRows" class="log-rows" role="log" aria-live="polite">
+            <p class="empty-note">
+              Waiting for observations. Start monitoring in the overlay, or run a
+              probe from the pipeline monitor.
+            </p>
+          </div>
+
+          <footer class="log-foot">
+            <span id="logStatus" class="hint faint">0 events</span>
+            <div class="spacer"></div>
+            <span id="logModelStatus" class="hint faint"></span>
+          </footer>
+        </div>
+      </section>
+
+      <section
+        id="trainerTab"
+        class="tab-panel hidden"
+        aria-label="Labeling workbench"
+      >
+        <div class="trainer-grid">
+          <main class="feed-pane">
+            <header class="feed-head">
+              <div class="feed-head-row">
+                <button id="openCorpusButton" class="primary-button" type="button">
+                  Open media folder
+                </button>
+                <span id="corpusSummary" class="corpus-summary">
+                  No corpus open
+                </span>
+              </div>
+              <div class="feed-head-row">
+                <label class="switch" for="blindToggle">
+                  <input id="blindToggle" type="checkbox" checked />
+                  <span>Blind mode</span>
+                </label>
+                <span id="deckLabel" class="hint faint"></span>
+                <div class="spacer"></div>
+                <button id="loadSessionButton" class="ghost-button" type="button">
+                  Load session
+                </button>
+                <button id="saveSessionButton" class="ghost-button" type="button">
+                  Save session
+                </button>
+              </div>
+              <div class="feed-head-row">
+                <label class="switch" for="annotateToggle">
+                  <input id="annotateToggle" type="checkbox" />
+                  <span>Draw regions</span>
+                </label>
+                <span id="annotateHint" class="hint faint">
+                  Drag on the image to mark a region.
+                </span>
+              </div>
+            </header>
+
+            <div id="feed" class="feed" tabindex="0">
+              <div class="feed-empty">
+                <strong>Open a folder of images to start labeling</strong>
+                <span>
+                  Reality Lens shuffles them so synthetic and authentic samples
+                  arrive interleaved. Nothing is uploaded and no media is copied.
+                </span>
+              </div>
+            </div>
+
+            <footer class="feed-foot">
+              <span class="key-hint"><kbd>R</kbd> real</span>
+              <span class="key-hint"><kbd>A</kbd> AI</span>
+              <span class="key-hint"><kbd>U</kbd> unsure</span>
+              <span class="key-hint"><kbd>S</kbd> skip</span>
+              <span class="key-hint"><kbd>↑</kbd><kbd>↓</kbd> move</span>
+              <span class="key-hint"><kbd>B</kbd> draw</span>
+              <span class="key-hint"><kbd>Del</kbd> remove region</span>
+              <div class="spacer"></div>
+              <span id="feedProgress" class="hint faint"></span>
+            </footer>
+          </main>
+
+          <aside class="score-rail">
+            <section class="score-card">
+              <h3>Your scoreboard</h3>
+              <div class="score-grid">
+                <div>
+                  <span>Labeled</span>
+                  <strong id="statLabeled">0</strong>
+                </div>
+                <div>
+                  <span>Called AI</span>
+                  <strong id="statSynthetic">0</strong>
+                </div>
+                <div>
+                  <span>Called real</span>
+                  <strong id="statAuthentic">0</strong>
+                </div>
+                <div>
+                  <span>Accuracy</span>
+                  <strong id="statAccuracy">—</strong>
+                </div>
+              </div>
+              <p id="scoreNote" class="hint">
+                Accuracy needs folder-derived ground truth, for example an
+                <code>authentic/</code> and a <code>synthetic/</code> folder.
+              </p>
+              <div id="confusion" class="confusion hidden">
+                <div class="confusion-row head">
+                  <span></span><span>You said real</span><span>You said AI</span>
+                </div>
+                <div class="confusion-row">
+                  <span>Actually real</span>
+                  <strong id="cellRR">0</strong>
+                  <strong id="cellRA" class="miss">0</strong>
+                </div>
+                <div class="confusion-row">
+                  <span>Actually AI</span>
+                  <strong id="cellAR" class="miss">0</strong>
+                  <strong id="cellAA">0</strong>
+                </div>
+              </div>
+            </section>
+
+            <section class="score-card">
+              <h3>Selected region</h3>
+              <p id="regionEmpty" class="hint">
+                Turn on <strong>Draw regions</strong> and drag on the image to
+                mark where the evidence is.
+              </p>
+              <div id="regionEditor" class="region-editor hidden">
+                <div class="region-row" role="group" aria-label="Region label">
+                  <button
+                    class="region-button"
+                    type="button"
+                    data-region-label="manipulated"
+                  >
+                    Manipulated
+                  </button>
+                  <button
+                    class="region-button"
+                    type="button"
+                    data-region-label="authentic"
+                  >
+                    Authentic
+                  </button>
+                </div>
+
+                <label>What kind</label>
+                <div id="regionTypes" class="region-row wrap"></div>
+
+                <label>How you know</label>
+                <div class="region-row" role="group" aria-label="Basis">
+                  <button
+                    class="region-button"
+                    type="button"
+                    data-region-basis="known"
+                  >
+                    Known
+                  </button>
+                  <button
+                    class="region-button"
+                    type="button"
+                    data-region-basis="inferred"
+                  >
+                    Inferred
+                  </button>
+                </div>
+                <p class="hint faint">
+                  <strong>Known</strong> means you generated this or hold the
+                  original. <strong>Inferred</strong> means it is your judgement.
+                  Only known regions reach the training export.
+                </p>
+
+                <label>Confidence</label>
+                <div class="region-row" role="group" aria-label="Certainty">
+                  <button
+                    class="region-button"
+                    type="button"
+                    data-region-certainty="low"
+                  >
+                    Low
+                  </button>
+                  <button
+                    class="region-button"
+                    type="button"
+                    data-region-certainty="medium"
+                  >
+                    Medium
+                  </button>
+                  <button
+                    class="region-button"
+                    type="button"
+                    data-region-certainty="high"
+                  >
+                    High
+                  </button>
+                </div>
+
+                <label for="regionExplanation">Why</label>
+                <input
+                  id="regionExplanation"
+                  type="text"
+                  maxlength="240"
+                  placeholder="what you actually see here"
+                />
+
+                <button id="regionDeleteButton" class="ghost-button" type="button">
+                  Delete region
+                </button>
+              </div>
+
+              <h4 class="region-list-head">Regions on this image</h4>
+              <ul id="regionList" class="region-list"></ul>
+            </section>
+
+            <section class="score-card">
+              <h3>Rights &amp; provenance</h3>
+              <p class="hint">
+                Rows export as <code>unconfirmed</code> until you attest here, and
+                the validator excludes unconfirmed rows from training.
+              </p>
+              <label for="rightsSourceId">Source / collection id</label>
+              <input id="rightsSourceId" type="text" maxlength="120" />
+              <label for="rightsLicense">License or agreement</label>
+              <input id="rightsLicense" type="text" maxlength="120" />
+              <label for="rightsTerms">Terms snapshot reference</label>
+              <input id="rightsTerms" type="text" maxlength="200" />
+              <label for="rightsFamily">Generator family (synthetic rows)</label>
+              <input id="rightsFamily" type="text" maxlength="120" />
+              <label for="rightsProvider">Generator provider</label>
+              <input id="rightsProvider" type="text" maxlength="120" />
+              <label for="rightsVersion">Generator model version</label>
+              <input id="rightsVersion" type="text" maxlength="120" />
+              <label class="switch attest" for="rightsConfirmed">
+                <input id="rightsConfirmed" type="checkbox" />
+                <span>
+                  I confirm these sources permit machine-learning training.
+                </span>
+              </label>
+            </section>
+
+            <section class="score-card">
+              <h3>Export</h3>
+              <button id="exportButton" class="primary-button" type="button">
+                Export Layer 6C manifest
+              </button>
+              <ul id="exportWarnings" class="warning-list"></ul>
+              <p id="exportResult" class="hint"></p>
+
+              <button id="exportRegionsButton" class="ghost-button" type="button">
+                Export region annotations
+              </button>
+              <p class="hint faint">
+                Writes YOLO label files plus <code>data.yaml</code>, and a CSV
+                holding every region including the ones the export excludes.
+              </p>
+              <ul id="regionWarnings" class="warning-list"></ul>
+              <p id="regionExportResult" class="hint"></p>
+            </section>
+          </aside>
+        </div>
+      </section>
+    </div>
+
+    <script src="./lab.js"></script>
+    <script src="./monitor.js"></script>
+    <script src="./logview.js"></script>
+    <script src="./trainer.js"></script>
+  </body>
+</html>
