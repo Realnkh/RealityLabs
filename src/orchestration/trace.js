@@ -89,6 +89,13 @@ const STAGE_CATALOG = Object.freeze({
     wave: 1,
     role: 'Tests whether processing is globally uniform or locally patched.',
   }),
+  'layer-06e': Object.freeze({
+    layer: '6E',
+    name: 'Composite boundary',
+    group: 'subprovider',
+    wave: 1,
+    role: 'Tests whether both sides of a blend join behave like one capture.',
+  }),
   'layer-07': Object.freeze({
     layer: 7,
     name: 'Context corroboration',

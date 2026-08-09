@@ -1,8 +1,4 @@
-const {
-  CLAIMS,
-  createEvidence,
-  resolvePointOfInterestId,
-} = require('../../../contracts');
+const { CLAIMS, createEvidence } = require('../../../contracts');
 const {
   FACIAL_MAPPING_STATUS,
   normalizeFacialMappingModelResult,
@@ -115,15 +111,29 @@ async function evaluate({ observation, normalized, processingEnvelope }) {
     });
   }
 
-  // Beauty filters reshape the same facial geometry this provider measures, so
-  // the envelope is read before the model status is classified and applies to
-  // positive and negative results alike.
-  const statusIsApplicable = [
+  const statusNeedsConfidence = [
     FACIAL_MAPPING_STATUS.ANOMALY_DETECTED,
     FACIAL_MAPPING_STATUS.NO_ANOMALY_DETECTED,
   ].includes(analysis.status);
+  if (statusNeedsConfidence && analysis.confidence === null) {
+    return insufficientEvidence({
+      observation,
+      analysis,
+      result: 'facial_mapping_analysis_invalid',
+      limitation:
+        'The applicable model result did not include a finite confidence value.',
+      providerStatus: 'invalid_result',
+    });
+  }
 
-  if (processingEnvelope && !processingEnvelope.evaluable && statusIsApplicable) {
+  // Beauty filters reshape the same facial geometry this provider measures, so
+  // the envelope is read before the model status is classified and applies to
+  // positive and negative results alike.
+  if (
+    processingEnvelope &&
+    !processingEnvelope.evaluable &&
+    statusNeedsConfidence
+  ) {
     return createEvidence({
       observationId: observation.observationId,
       layer: '6B',
@@ -157,12 +167,6 @@ async function evaluate({ observation, normalized, processingEnvelope }) {
     layer: '6B',
     claim: CLAIMS.MANIPULATION,
     method: 'facial_mapping_consistency_model',
-    // Attributed only after binding passed; a claimed region on a rejected
-    // result is not trusted.
-    pointOfInterestId: resolvePointOfInterestId(
-      observation,
-      analysis.testedPointOfInterestId
-    ),
     result: classification.result,
     evidenceClass: classification.evidenceClass,
     confidence: analysis.confidence,
@@ -180,9 +184,10 @@ async function evaluate({ observation, normalized, processingEnvelope }) {
       faces: analysis.faces,
       temporalWindow: analysis.temporalWindow,
       metrics: analysis.metrics,
-      processingEnvelopeStatus: processingEnvelope?.profileStatus || 'not_checked',
       rawLandmarksRetained: false,
       identityInferencePerformed: false,
+      processingEnvelopeStatus:
+        processingEnvelope?.profileStatus || 'not_checked',
     },
   });
 }

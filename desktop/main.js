@@ -57,6 +57,12 @@ const {
 const {
   normalizeProcessingProfileResult,
 } = require('../src/layers/layer-06-manipulation-analysis/layer-06d-processing-profile/model-result');
+const {
+  normalizeCompositeBoundaryModelResult,
+} = require('../src/layers/layer-06-manipulation-analysis/layer-06e-composite-boundary-consistency/model-result');
+const {
+  normalizeContextAnalysisResult,
+} = require('../src/layers/layer-07-context-corroboration/context-result');
 
 const EXPANDED_SIZE = Object.freeze({ width: 500, height: 720 });
 const COLLAPSED_SIZE = Object.freeze({ width: 500, height: 86 });
@@ -327,6 +333,12 @@ function registerIpcHandlers() {
       ),
       processingProfileAnalysis: normalizeProcessingProfileResult(
         payload.processingProfileAnalysis
+      ),
+      compositeBoundaryAnalysis: normalizeCompositeBoundaryModelResult(
+        payload.compositeBoundaryAnalysis
+      ),
+      contextAnalysis: normalizeContextAnalysisResult(
+        payload.contextAnalysis
       ),
     };
 

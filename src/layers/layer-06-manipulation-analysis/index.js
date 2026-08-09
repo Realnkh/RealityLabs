@@ -10,6 +10,9 @@ const processingProfile = require('./layer-06d-processing-profile');
 const {
   processingEnvelopeFor,
 } = require('./layer-06d-processing-profile/model-result');
+const compositeBoundaryConsistency = require(
+  './layer-06e-composite-boundary-consistency'
+);
 
 // The orchestrator may inject a tracer as plain context data so the monitor can
 // time each subprovider separately. Without one, the subprovider simply runs.
@@ -97,12 +100,16 @@ async function evaluate(context) {
   const processingProfileEvidence = await stage('layer-06d', () =>
     processingProfile.evaluate(context)
   );
+  const compositeBoundaryEvidence = await stage('layer-06e', () =>
+    compositeBoundaryConsistency.evaluate(context)
+  );
   return [
     telemetryEvidence,
     lightingEvidence,
     facialMappingEvidence,
     syntheticMediaEvidence,
     processingProfileEvidence,
+    compositeBoundaryEvidence,
   ];
 }
 

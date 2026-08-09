@@ -19,6 +19,7 @@ function bindAnalyses(request, observationId) {
     facialMappingAnalysis: bind(request.facialMappingAnalysis),
     syntheticMediaAnalysis: bind(request.syntheticMediaAnalysis),
     processingProfileAnalysis: bind(request.processingProfileAnalysis),
+    compositeBoundaryAnalysis: bind(request.compositeBoundaryAnalysis),
   };
 }
 

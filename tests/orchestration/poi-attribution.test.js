@@ -134,21 +134,24 @@ test('records with no region reference group under the whole observation', async
   assert.ok(result.trace.evidence.length > 0);
 });
 
-test('every assessment carries the rule that produced it', async () => {
+// Every assessment states why it landed where it did. `status` uses the spec's
+// verdict vocabulary; `basis` carries the distinction that vocabulary lacks.
+test('every assessment carries the basis that produced it', async () => {
   const result = await runValidationSession(request(), { trace: true });
 
   for (const assessment of result.assessments) {
     assert.ok(
-      typeof assessment.decisionRule === 'string' && assessment.decisionRule,
-      `${assessment.claim} has no decision rule`
+      typeof assessment.basis === 'string' && assessment.basis,
+      `${assessment.claim} has no basis`
     );
-    assert.ok(Array.isArray(assessment.decidingEvidenceIds));
+    assert.ok(Array.isArray(assessment.excludedEvidence));
   }
 
   const manipulation = result.assessments.find(
     (assessment) => assessment.claim === 'manipulation'
   );
   assert.equal(manipulation.status, 'unresolved');
-  assert.equal(manipulation.decisionRule, 'nothing_moved_the_claim');
-  assert.deepEqual(manipulation.decidingEvidenceIds, []);
+  // With no model connected every Layer 6 record is insufficient, so the claim
+  // is unresolved for want of evidence — not because a test came back clean.
+  assert.equal(manipulation.basis, 'insufficient_evidence');
 });

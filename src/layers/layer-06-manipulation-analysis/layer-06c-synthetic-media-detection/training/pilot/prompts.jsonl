@@ -1,0 +1,36 @@
+{"id":"train-prompt-001","split":"train","text":"A documentary photograph of a quiet residential street after light rain, natural overcast lighting, ordinary camera perspective"}
+{"id":"train-prompt-002","split":"train","text":"A realistic photograph of a family kitchen in the morning, everyday objects on the counter, soft window light"}
+{"id":"train-prompt-003","split":"train","text":"A candid travel photograph of a small train station, a few distant commuters, neutral colors"}
+{"id":"train-prompt-004","split":"train","text":"A close documentary photograph of a bowl of vegetable soup on a wooden table, imperfect natural presentation"}
+{"id":"train-prompt-005","split":"train","text":"A realistic wildlife photograph of a brown dog running through tall grass, slight motion blur"}
+{"id":"train-prompt-006","split":"train","text":"An ordinary smartphone photograph of bicycles parked beside a brick building in late afternoon"}
+{"id":"train-prompt-007","split":"train","text":"A realistic landscape photograph of a rocky lakeshore beneath cloudy skies, muted colors"}
+{"id":"train-prompt-008","split":"train","text":"A handheld night photograph of a convenience store exterior, mixed fluorescent and street lighting"}
+{"id":"train-prompt-009","split":"train","text":"A documentary photograph of an empty office meeting room, ceiling lights, slightly wide angle"}
+{"id":"train-prompt-010","split":"train","text":"A realistic macro photograph of fallen leaves and wet stones on a forest path"}
+{"id":"train-prompt-011","split":"train","text":"A casual photograph of an outdoor market stall with fruit crates, midday ambient light"}
+{"id":"train-prompt-012","split":"train","text":"A realistic photograph of a compact car parked near a suburban snowbank, flat winter light"}
+{"id":"validation-prompt-001","split":"validation","text":"A natural photograph of an apartment hallway with shoes near one doorway, warm household lighting"}
+{"id":"validation-prompt-002","split":"validation","text":"A documentary photograph of a city bus stop during drizzle, reflections on the pavement"}
+{"id":"validation-prompt-003","split":"validation","text":"A realistic close photograph of toast, fruit, and coffee on a small breakfast table"}
+{"id":"validation-prompt-004","split":"validation","text":"A casual wildlife photograph of two birds beside a shallow pond, long lens compression"}
+{"id":"validation-prompt-005","split":"validation","text":"An ordinary phone photograph of a public library reading area, mixed daylight and ceiling light"}
+{"id":"validation-prompt-006","split":"validation","text":"A realistic landscape photograph of low hills and farm fields under hazy afternoon light"}
+{"id":"validation-prompt-007","split":"validation","text":"A candid photograph of pedestrians crossing a broad intersection, faces not recognizable"}
+{"id":"validation-prompt-008","split":"validation","text":"A realistic photograph of gardening tools leaning against a weathered shed"}
+{"id":"validation-prompt-009","split":"validation","text":"A handheld evening photograph of a small restaurant patio with empty tables"}
+{"id":"validation-prompt-010","split":"validation","text":"A documentary photograph of cardboard packages inside a modest storage room"}
+{"id":"validation-prompt-011","split":"validation","text":"A realistic macro photograph of an orange flower with minor wind blur and shallow depth of field"}
+{"id":"validation-prompt-012","split":"validation","text":"A casual photograph of a commuter bicycle beside a concrete stairway on a cloudy day"}
+{"id":"test-prompt-001","split":"test","text":"A realistic photograph of a narrow bedroom with an unmade bed, cool early morning window light"}
+{"id":"test-prompt-002","split":"test","text":"A documentary photograph of road construction barriers on a downtown side street"}
+{"id":"test-prompt-003","split":"test","text":"A close natural photograph of pasta and salad served on mismatched ceramic plates"}
+{"id":"test-prompt-004","split":"test","text":"A wildlife photograph of a grey cat sitting beneath a porch, uneven shade"}
+{"id":"test-prompt-005","split":"test","text":"An ordinary smartphone photograph of a laundromat interior, bright fluorescent lighting"}
+{"id":"test-prompt-006","split":"test","text":"A realistic landscape photograph of a sandy trail through coastal grass under windy skies"}
+{"id":"test-prompt-007","split":"test","text":"A candid photograph of people waiting in a station concourse, no recognizable faces"}
+{"id":"test-prompt-008","split":"test","text":"A realistic photograph of hand tools arranged loosely on a scratched workbench"}
+{"id":"test-prompt-009","split":"test","text":"A handheld night photograph of parked cars beneath orange street lamps"}
+{"id":"test-prompt-010","split":"test","text":"A documentary photograph of shelves in a neighborhood grocery store, ordinary product packaging"}
+{"id":"test-prompt-011","split":"test","text":"A realistic close photograph of pine cones and moss on damp ground, shallow focus"}
+{"id":"test-prompt-012","split":"test","text":"A casual photograph of a bus shelter beside a snowy road in late afternoon"}

@@ -4,6 +4,7 @@ out/
 coverage/
 *.log
 .venv/
+.model-cache/
 __pycache__/
 *.pyc
 *.pt
@@ -13,3 +14,15 @@ artifacts/
 .DS_Store
 Thumbs.db
 .worktrees/
+
+datasets/*/images/
+datasets/**/manifest.json
+
+# Fixture media stays local: extracted frames and any video files. Only
+# metadata.json files and the README are committed.
+fixtures/passive-authenticity/**/frames/
+fixtures/**/*.mp4
+fixtures/**/*.mov
+fixtures/**/*.webm
+fixtures/**/*.mkv
+fixtures/**/*.avi

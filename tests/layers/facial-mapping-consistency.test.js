@@ -111,6 +111,28 @@ test('maps a fresh fingerprint-bound geometry anomaly to probabilistic evidence'
   assert.equal(evidence.details.identityInferencePerformed, false);
 });
 
+// 6B had binding and freshness checks but no confidence check, so an applicable
+// status with null confidence was emitted as probabilistic_positive.
+test('rejects an applicable facial mapping result with no confidence', async () => {
+  for (const status of ['anomaly_detected', 'no_anomaly_detected']) {
+    const analysis = boundAnalysis({ status });
+    delete analysis.confidence;
+
+    const evidence = await facialMappingConsistency.evaluate({
+      observation: observation(),
+      normalized: { facialMappingAnalysis: analysis },
+    });
+
+    assert.equal(
+      evidence.result,
+      'facial_mapping_analysis_invalid',
+      `status ${status} without confidence must be rejected`
+    );
+    assert.equal(evidence.evidenceClass, 'insufficient');
+    assert.equal(evidence.confidence, null);
+  }
+});
+
 test('rejects a facial mapping result bound to another frame', async () => {
   const evidence = await facialMappingConsistency.evaluate({
     observation: observation(),

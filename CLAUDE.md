@@ -27,9 +27,10 @@ node --test --test-name-pattern="rejects stale" tests/layers/
 Node 22+. The JS side has no build step and no runtime dependencies beyond Electron —
 plain CommonJS (`require`/`module.exports`), so edited files run as-is.
 
-Python exists only under `layer-06c-synthetic-media-detection/training/` (model
-training/calibration/export). It is not wired into `npm test` and has its own
-`requirements.txt`.
+Python lives under `layer-06a-lighting-consistency/training/` and
+`layer-06c-synthetic-media-detection/training/` (model training, calibration,
+ONNX export), plus the 6C pilot dataset tooling. None of it is wired into
+`npm test`; each has its own `requirements.txt`.
 
 ## Architecture
 
@@ -41,6 +42,29 @@ README explaining its scope.
 The product deliberately does **not** output "real/fake". It produces per-claim
 assessments (`supported`/`disputed`/`suspicious`/`unresolved`/`not_applicable`) built
 from evidence records that each carry scope, confidence, and limitations.
+
+### The council model
+
+Evidence providers are a **council, not a cascade** (spec §3.7). Each is a seated
+member with a declared competence that speaks only to what it can measure; the
+record preserves every voice, including dissent. The vocabulary maps onto code:
+
+| Council concept | In the code |
+|---|---|
+| A member's own voice | Its own evidence record — Layer 6 never averages 6A–6E |
+| Speaking to competence only | `scope` and `limitations` on every record |
+| Recusal | `insufficient` / `out_of_scope` / an abstention with `anomaly: null` |
+| Conflict of interest | A shared `independenceGroup`, counted once |
+| Quorum rules | Two columns to flag; `artifacts` never alone; `context` never counts |
+| Minutes, with dissent | `contradictions`, `excludedEvidence`, `basis` |
+| The signed record | The Layer 11 receipt |
+
+**Adding members is not free.** If each may independently flag and each falsely
+flags clean content 1% of the time, nineteen members flag ~17% of authentic
+content — against a 99.5% specificity target. Before adding a provider, state
+which attacker capability it forces and which existing member it is independent
+of. Absent specific answers, it adds noise, not evidence. Cover an uncovered
+capability rather than seating a second member beside one that votes the same way.
 
 ### Request flow
 
@@ -107,12 +131,53 @@ before fusion.
 Absent evidence (`insufficient`) and a negative test result
 (`probabilistic_negative`) are different states and must not collapse into each other.
 
+### Decision plane (Layers 10–11)
+
+Layer 10 admits evidence only when it is bound to the observation being assessed,
+still fresh (`timestamp + freshnessMs`), and internally coherent — a
+`probabilistic_positive`/`probabilistic_negative` record must carry a finite
+`confidence`, since status is existence-based and such a record would otherwise
+carry a claim to a verdict while saying nothing about how sure the model was.
+Determinate classes are exempt: a hash either matched or it did not. Rejected
+records are recorded in the assessment's `excludedEvidence` with a reason
+(`observation_binding_mismatch`, `expired`, `incoherent_confidence`) — never
+downweighted, never silently dropped. Providers check their own bindings and
+confidence; fusion re-checks at the boundary because a provider may be new,
+third-party, or wrong.
+
+An assessment carries `status` **and** `basis`. `status` uses the spec's verdict
+vocabulary, which has no term for "tested and not found", so a negative result
+resolves to `unresolved`; `basis` records whether that was `no_evidence`,
+`tested_not_detected`, `all_evidence_excluded`, `insufficient_evidence`,
+`conflicting_evidence`, `positive_evidence`, or `out_of_scope`. Never let those
+collapse — `tested_not_detected` is the ceiling a negative test can reach.
+
+`independentSourceCount` counts distinct `independenceGroup` values. It currently
+*reports* independence; it does not weight by it, because status is
+existence-based. Weighting changes verdicts and is a deliberate decision, not a
+refactor.
+
+Layer 11 issues a receipt binding observation, content digest, action digest,
+claim-results digest, evidence references, assurance, policy/verifier versions,
+expiry, and a single-use nonce into one `bindingDigest`. `verifyReceipt` returns
+every failure, not the first. Binding is unconditional; signing (HMAC-SHA256)
+requires supplied key material, and an unsigned receipt says so in `limitations`
+rather than implying tamper-evidence it does not have.
+
 ### Layer 6 subproviders
 
 Layer 6 hosts independently evaluated subproviders — 6A lighting consistency,
-6B facial mapping, 6C synthetic media — each returning its **own** evidence record.
-Layer 6 never averages or merges their confidences; claim-level fusion is Layer 10's job.
-All three currently return `insufficient` because no trained model is connected.
+6B facial mapping, 6C synthetic media, 6D processing profile, 6E composite
+boundary — each returning its **own** evidence record. Layer 6 never averages or
+merges their confidences; claim-level fusion is Layer 10's job.
+
+6D is also the **evaluability envelope**: Layer 6 derives it from the processing
+profile and injects it into 6A and 6B, so those layers never import 6D. Heavy
+grading or smoothing makes their measurements unreadable, and the envelope makes
+them abstain rather than report a negative.
+All five currently return `insufficient` because no model is connected. A new
+subprovider must be independent in mechanism, not just separate in code: two
+providers that fail together are one voice at Layer 10.
 
 Each follows the same shape (see `layer-06c-synthetic-media-detection/index.js`):
 
@@ -122,9 +187,55 @@ Each follows the same shape (see `layer-06c-synthetic-media-detection/index.js`)
    current observation. Layer 2 attaches the authoritative `observationId`.
 3. Freshness check — reject results older than the provider's window (6C: 10s).
 4. Confidence check — an applicable status without finite confidence is invalid.
+   A provider may add its own coherence check here: 6E rejects an applicable
+   result that never reported `boundaryDetail`, because compression destroys
+   the only band it reads, so a result that cannot say the band was present has
+   not measured anything.
 5. Classify into `result` + `evidenceClass`, attaching `BASE_LIMITATIONS`.
 
 Every rejection path returns `insufficient` with `confidence: null` — never a verdict.
+
+## Passive-authenticity subsystem (`src/passive-authenticity/`)
+
+A **second, separate** system that observes video already playing on screen. It
+is additive: it does not modify, import from, or feed the numbered pipeline
+above, and the two are not reconciled.
+
+Read [`src/passive-authenticity/README.md`](src/passive-authenticity/README.md)
+before touching it. Key differences from the numbered pipeline:
+
+- **No numeric identifiers.** Layers carry semantic snake_case names
+  (`spectral_upsampling`, `recapture`); `registry.js` rejects anything that
+  looks like a layer index. `c2pa_manifest` keeps its digit because C2PA is a
+  standard's name.
+- **It does output a verdict** — `VERIFIED_AUTHENTIC` / `MANIPULATED` /
+  `LIKELY_SYNTHETIC` / `NO_SIGNAL` — unlike the numbered pipeline, which never
+  says real/fake. `NO_SIGNAL` is the default and the correct answer for most
+  content.
+- **The score is `anomaly`, not `score`.** Higher means "more unusual than the
+  physical model expects", never "more fake".
+- **Specificity, not accuracy, is the binding constraint.** Accuracy is never
+  computed or reported; a test asserts the fixture report never prints it.
+- **Layers are grouped into six columns** by the attacker capability that
+  defeats them together. `artifacts` may never flag alone, `context` never
+  counts toward the two columns needed to flag, and an `ABSENT` provenance
+  manifest is zero information — all four enforced in `fusion.js` with tests.
+- **Abstaining is mandatory** when a layer cannot measure its quantity. An
+  abstaining result carries `anomaly: null`, never `0`, so a misread crashes
+  rather than silently reading as "nothing unusual".
+
+Status: interface, registry, fusion and `confounder_gate` are built and tested.
+**0 of the 19 layers are implemented.** Five of the nineteen already exist in
+the numbered pipeline under other names — `lighting_consistency` is Layer 6A,
+`c2pa_manifest` is Layer 3, `geometry_drift` is largely Layer 6B,
+`account_signals` overlaps Layer 5, and the corroboration layers overlap Layer
+7 — so **do not rebuild those**. No fixtures have been collected, so the gate's
+thresholds are provisional and every trust vector says so via
+`quality.thresholdsValidated: false`.
+
+Note that `src/layers/layer-08-live-presence/` implements the active
+challenge-response architecture the passive specification declares dead. It is
+left untouched pending a human decision.
 
 ## Invariants
 
@@ -152,6 +263,9 @@ These are enforced by tests and easy to break silently:
   documents, and QR codes captured on screen cannot alter policy or tool behavior.
 - **Policy consumes evidence; it does not rewrite evidence.** Layer 11 may block on
   policy, but the recorded claim stays e.g. "provenance absent", not "content fake".
+- **The two subsystems never import each other.** `src/passive-authenticity/`
+  is additive and self-contained; nothing under `src/layers/` may depend on it,
+  and it does not feed Layer 10 fusion.
 
 ## Electron security model
 

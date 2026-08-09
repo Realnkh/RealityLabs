@@ -18,6 +18,10 @@ Submodules may include:
   recompression, overlays), reports region-local processing as its own
   probabilistic evidence, and supplies the evaluability envelope that 6A and 6B
   consume
+- **Layer 6E: Composite Boundary Consistency** — finds the join where generated
+  content was blended onto an original (face perimeter, hairline, mouth region,
+  subject/background) and tests whether both sides behave like one capture,
+  without classifying the subject or retaining contours, mattes, or landmarks
 - Image and video forensics
 - Audio and speaker forensics
 - Document and web-structure analysis
@@ -41,3 +45,10 @@ Layer 6C includes a dataset specification and manifest validator. It requires
 documented ML-training permission and prevents source media, derivation groups,
 people, scenes, prompts, and exact generator versions from crossing data
 splits.
+
+Submodules must be independent in *mechanism*, not merely separate in code. 6D
+measures statistical continuity across a join rather than how the content looks,
+so it does not share a failure mode with 6C, a learned classifier that may pick
+up the same appearance cues. It also excludes illumination continuity, which is
+6A's measurement. Two providers that fail together are one voice at Layer 10
+regardless of how they are packaged.

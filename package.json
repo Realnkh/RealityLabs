@@ -8,7 +8,11 @@
     "start": "electron .",
     "dev": "electron .",
     "test": "node --test",
-    "check": "node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/lab-preload.js && node --check desktop/app/renderer.js && node --check desktop/app/poi-discovery.js && node --check desktop/app/frame-hash.js && node --check desktop/lab/lab.js && node --check desktop/lab/monitor.js && node --check desktop/lab/logview.js && node --check desktop/lab/trainer.js && node --test"
+    "check": "node --check desktop/main.js && node --check desktop/preload.js && node --check desktop/lab-preload.js && node --check desktop/app/renderer.js && node --check desktop/app/poi-discovery.js && node --check desktop/app/frame-hash.js && node --check desktop/lab/lab.js && node --check desktop/lab/monitor.js && node --check desktop/lab/logview.js && node --check desktop/lab/trainer.js && node --check src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/runtime/postprocess.js && node --check src/layers/layer-06-manipulation-analysis/layer-06b-facial-mapping-consistency/runtime/postprocess.js && node --check src/layers/layer-06-manipulation-analysis/layer-06c-synthetic-media-detection/runtime/postprocess.js && node --check datasets/lighting-people/build-manifest.js && node --check datasets/lighting-people/build-composites.js && node --check datasets/lighting-people/export-training-set.js && node --test",
+    "dataset:manifest": "node datasets/lighting-people/build-manifest.js",
+    "dataset:composites": "node datasets/lighting-people/build-composites.js",
+    "dataset:export": "node datasets/lighting-people/export-training-set.js",
+    "fixtures:measure-gate": "node src/passive-authenticity/fixtures/measure-gate.js"
   },
   "devDependencies": {
     "electron": "43.2.0"

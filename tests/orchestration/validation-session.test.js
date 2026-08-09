@@ -45,7 +45,7 @@ test('binds a local observation without overstating deeper claims', async () => 
   const manipulation = result.assessments.find(
     (assessment) => assessment.claim === 'manipulation'
   );
-  assert.equal(manipulation.evidenceIds.length, 5);
+  assert.equal(manipulation.evidenceIds.length, 6);
   assert.equal(result.response.action, 'continue_with_caution');
   assert.equal(result.response.receipt.rawFramesRetained, false);
 });
@@ -110,6 +110,23 @@ test('binds valid POIs as child observations and rejects invalid bounds', async 
   assert.match(point.limitations[1], /not proof/i);
 });
 
+test('flags a confusable brand window label as suspicious source identity', async () => {
+  const result = await runValidationSession(
+    request({
+      source: {
+        id: 'window:42:0',
+        name: 'PayPаl · Log in - Google Chrome',
+      },
+    })
+  );
+  const sourceIdentity = result.assessments.find(
+    (assessment) => assessment.claim === 'source_identity'
+  );
+
+  assert.equal(sourceIdentity.status, 'suspicious');
+  assert.equal(result.response.action, 'inspect');
+});
+
 test('routes a fingerprint-bound lighting result through Layer 6A', async () => {
   const frameFingerprint = 'a'.repeat(64);
   const result = await runValidationSession(
@@ -166,7 +183,7 @@ test('routes a fresh fingerprint-bound facial mapping result through Layer 6B', 
   );
 
   assert.equal(manipulation.status, 'suspicious');
-  assert.equal(manipulation.evidenceIds.length, 5);
+  assert.equal(manipulation.evidenceIds.length, 6);
 });
 
 test('routes a fresh fingerprint-bound synthetic-media result through Layer 6C', async () => {
@@ -208,5 +225,58 @@ test('routes a fresh fingerprint-bound synthetic-media result through Layer 6C',
   );
 
   assert.equal(manipulation.status, 'suspicious');
-  assert.equal(manipulation.evidenceIds.length, 5);
+  assert.equal(manipulation.evidenceIds.length, 6);
+});
+
+test('binds and routes authoritative context contradiction through Layer 7', async () => {
+  const frameFingerprint = 'a'.repeat(64);
+  const sampledAt = Date.now();
+  const result = await runValidationSession(
+    request({
+      frame: {
+        ...request().frame,
+        fingerprint: frameFingerprint,
+        sampledAt,
+      },
+      contextAnalysis: {
+        status: 'completed',
+        frameFingerprint,
+        sampledAt,
+        testedScope: 'Caption in visible post',
+        provider: {
+          name: 'test-context-provider',
+          version: '0.1.0',
+          datasetVersion: 'test-index-1',
+        },
+        claims: [
+          {
+            claimId: 'caption-location-1',
+            claimDigest: 'c'.repeat(64),
+            claimSummary: 'The caption says the event occurred in Toronto.',
+            claimType: 'location',
+            status: 'contradicted',
+            confidence: 0.91,
+            verificationLevel: 'authoritative_record',
+            searchedSourceCount: 4,
+            citations: [
+              {
+                sourceId: 'official-record-1',
+                sourceChainId: 'official-chain-1',
+                sourceType: 'primary_record',
+                relation: 'contradicts',
+                publisher: 'Official Records Office',
+                canonicalUrl: 'https://example.gov/record/1',
+              },
+            ],
+          },
+        ],
+      },
+    })
+  );
+  const context = result.assessments.find(
+    (assessment) => assessment.claim === 'context'
+  );
+
+  assert.equal(context.status, 'disputed');
+  assert.equal(context.evidenceIds.length, 1);
 });

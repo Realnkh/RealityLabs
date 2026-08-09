@@ -17,17 +17,41 @@ architecture in this repository.
 - Periodic local discovery of visible points of interest with scoped preview boxes
 - Layer 6A lighting-and-shadow consistency provider contract and evidence pipeline
 - Layer 6B facial-mapping consistency provider contract and evidence pipeline
+- Layer 5 claimed-source parsing of capture labels with a confusable-brand
+  lookalike heuristic
 - Layer 6C synthetic-media detection contract, dataset gate, and evidence pipeline
+- Layer 7 context-corroboration contract and source-chain evidence pipeline
+- Layer 10 evidence fusion that binds, expires, and explains admitted evidence
+- Layer 11 bound, expiring, optionally signed validation receipts
 - One implementation module per validation layer
 - Claim-based results that preserve unresolved and not-applicable states
 - No raw-frame retention
 - Sandboxed renderer, context isolation, restrictive CSP, and narrow IPC bridge
 
 The MVP does **not** yet claim to detect deepfakes. Provenance, OCR, contextual
-corroboration, source identity, and trained forensic vision models are
-deliberately reported as unresolved until those systems are connected. Layers
-6A, 6B, and 6C define and validate model results, but trained lighting, facial
-landmark, and synthetic-media models are not bundled yet.
+corroboration, verified source identity, and trained forensic vision models are
+deliberately reported as unresolved until those systems are connected. Layer 5
+parses claimed source labels locally, but identity remains claimed-only until
+platform adapters are connected. Layers 6A, 6B, 6C, and 7 define and validate
+provider results, but trained vision models and external corroboration adapters
+are not bundled yet.
+
+## How the layers relate: a council, not a cascade
+
+The validation layers are not stages that refine a single running score. Each is
+a seated member of a council with a declared competence, speaking only to what it
+can measure. A member that cannot measure its quantity recuses rather than voting
+zero, members drawing on the same model or training data count as one voice, and
+disagreement is recorded rather than averaged away. The result is a set of
+per-claim assessments with the reasoning attached — not a verdict handed down.
+
+That shapes what "more coverage" means here. A council's quality is bounded by
+the independence of its members and the discipline of its voting rule, never by
+its size: nineteen members that each falsely flag 1% of clean content would flag
+roughly 17% of authentic video between them. New providers are therefore added to
+cover a capability no existing member covers, not to add another voice beside one
+that already votes the same way. See §3.7 of
+[`LAYERED_VALIDATION_MODEL.md`](LAYERED_VALIDATION_MODEL.md).
 
 ## Layer 6A: Lighting and Shadow Consistency
 
@@ -52,6 +76,12 @@ model metadata enter the validation pipeline.
 
 The provider contract and evidence routing are implemented. Connecting and
 evaluating a trained lighting model remains future work.
+
+Dataset tooling for that future model lives in
+[`datasets/lighting-people/`](datasets/lighting-people/). It builds a labelled
+manifest of subjects photographed under known illumination directions from a
+research dataset you obtain and license yourself; no images are stored in this
+repository.
 
 ## Layer 6B: Facial Mapping Consistency
 
@@ -92,6 +122,24 @@ export, manifest example, and split-leakage validator are implemented. Start wit
 before collecting data. A trained checkpoint and local inference worker remain
 future work.
 
+## Layer 7: Context and Independent Corroboration
+
+Layer 7 evaluates whether visible captions and factual claims agree with
+independent evidence. It creates a separate evidence record for each tested
+claim and distinguishes authoritative records, independent reporting,
+single-source checks, and heuristics.
+
+The contract retains only bounded claim summaries, SHA-256 claim digests, and
+sanitized citation metadata. Captured page content, excerpts, DOM, provider
+responses, credentials, and OCR buffers are excluded. Repeated publications
+with one upstream `sourceChainId` count as one independent source.
+
+The contract, desktop sanitization, observation/frame binding, freshness
+checks, source-chain deduplication, evidence routing, provider specification,
+and tests are implemented. OCR, reverse search, fact-check, archive,
+time/location, and primary-record adapters remain future work. See
+[`PROVIDER_INTEGRATION.md`](src/layers/layer-07-context-corroboration/PROVIDER_INTEGRATION.md).
+
 ## Run locally
 
 Requirements:
@@ -130,7 +178,8 @@ npm.cmd test
 - The monitoring state is visible in both expanded and collapsed modes.
 - Frame pixels remain inside the sandboxed renderer in this MVP.
 - Only a downsampled fingerprint, aggregate visual measurements, scoped POI
-  metadata, and sanitized model findings cross into the main process.
+  metadata, sanitized model findings, and bounded context citations cross into
+  the main process.
 - Raw frames are not written to disk or retained by the validation pipeline.
 - The window asks Windows to exclude the overlay itself from screen capture.
 
@@ -138,10 +187,39 @@ npm.cmd test
 
 - [`desktop/`](desktop/) — Electron overlay and local capture interface
 - [`src/contracts/`](src/contracts/) — versioned evidence contracts
-- [`src/layers/`](src/layers/) — one module per validation layer
+- [`src/layers/`](src/layers/) — one module per numbered validation layer
 - [`src/orchestration/`](src/orchestration/) — validation-session coordinator
+- [`src/passive-authenticity/`](src/passive-authenticity/) — separate subsystem
+  for observing video already on screen; see below
+- [`datasets/lighting-people/`](datasets/lighting-people/) — Layer 6A lighting
+  dataset ingestion tooling and manifest schema
+- [`fixtures/passive-authenticity/`](fixtures/passive-authenticity/) — labelled
+  clips the passive subsystem is calibrated against
 - [`tests/`](tests/) — contract and orchestration tests
 - [`LAYERED_VALIDATION_MODEL.md`](LAYERED_VALIDATION_MODEL.md) — full architecture
+
+## Two subsystems, deliberately separate
+
+**The numbered pipeline** (`src/layers/`, Layers 0–11) produces per-claim
+assessments and deliberately never says "real" or "fake".
+
+**The passive-authenticity subsystem** (`src/passive-authenticity/`) observes
+video that is already playing and outputs one of four verdicts —
+`VERIFIED_AUTHENTIC`, `MANIPULATED`, `LIKELY_SYNTHETIC`, `NO_SIGNAL`, with
+`NO_SIGNAL` the correct answer for most content. It is organised by
+*semantically named* layers grouped into six columns, with no numeric
+identifiers, and it is additive: it does not modify or feed the numbered
+pipeline.
+
+The two use different vocabularies on purpose and are not reconciled. Read
+[`src/passive-authenticity/README.md`](src/passive-authenticity/README.md)
+before working on it — it carries the full layer roster, what is built versus
+what is only scaffolded, and which thresholds are still uncalibrated.
+
+Current state there: interface, registry, fusion and `confounder_gate` are
+built and tested; **0 of the 19 layers are implemented**, 5 of them already
+exist under other names in the numbered pipeline, and no fixtures have been
+collected yet, so the gate's thresholds remain provisional.
 
 ## Next integrations
 
@@ -150,7 +228,7 @@ The intended order is:
 1. OCR and DOM-aware browser adapter
 2. C2PA provenance validation
 3. URL, publisher, and source-identity checks
-4. Contextual corroboration and reverse matching
+4. Connect contextual corroboration and reverse-matching adapters to Layer 7
 5. Connect and evaluate the Layer 6A lighting model, Layer 6B local facial
    detector/temporal landmark tracker, and Layer 6C synthetic-media detector
 6. Meeting and enterprise policy integrations

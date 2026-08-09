@@ -1,0 +1,53 @@
+{
+  "reviewedAt": "2026-07-30",
+  "status": "local-research-pilot",
+  "notice": "This allow-list records the source terms used by the pilot collector. It is not a legal opinion. Re-review every source before a checkpoint is approved for a commercial release.",
+  "sources": {
+    "wikimedia-commons": {
+      "trainingPermission": "confirmed",
+      "scope": "Only files whose per-file metadata reports an allow-listed open license are admitted. Attribution metadata and the original landing URL are retained in source-records.jsonl.",
+      "allowedLicenseLabels": [
+        "CC0",
+        "CC0 1.0",
+        "Public domain",
+        "Public domain mark 1.0",
+        "CC BY 2.0",
+        "CC BY 2.5",
+        "CC BY 3.0",
+        "CC BY 4.0"
+      ],
+      "termsUrl": "https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia",
+      "apiTermsUrl": "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use"
+    },
+    "open-images": {
+      "trainingPermission": "confirmed",
+      "scope": "Only rows whose image metadata identifies a CC BY 2.0 license are admitted. Original author, landing URL, source URL, and license URL are retained in source-records.jsonl. Open Images warns that each image license should be independently verified before release.",
+      "allowedLicenseUrls": [
+        "https://creativecommons.org/licenses/by/2.0/"
+      ],
+      "termsUrl": "https://storage.googleapis.com/openimages/web/factsfigures_v7.html",
+      "downloadUrl": "https://storage.googleapis.com/openimages/web/download_v7.html"
+    },
+    "stable-diffusion-v1": {
+      "trainingPermission": "confirmed",
+      "scope": "Generated outputs are admitted only for the local detector-development pilot and remain subject to the model license use restrictions.",
+      "modelUrl": "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5",
+      "license": "CreativeML-OpenRAIL-M",
+      "licenseUrl": "https://huggingface.co/spaces/CompVis/stable-diffusion-license"
+    },
+    "amused": {
+      "trainingPermission": "confirmed",
+      "scope": "Generated outputs are admitted only for the local detector-development pilot and remain subject to the model license use restrictions.",
+      "modelUrl": "https://huggingface.co/amused/amused-512",
+      "license": "OpenRAIL++",
+      "licenseUrl": "https://huggingface.co/amused/amused-512"
+    },
+    "tiny-sd-distilled": {
+      "trainingPermission": "confirmed",
+      "scope": "Generated outputs are admitted only for the local detector-development pilot and remain subject to the model license use restrictions. Re-review the Realistic Vision distillation lineage before commercial release.",
+      "modelUrl": "https://huggingface.co/segmind/tiny-sd",
+      "license": "CreativeML-OpenRAIL-M",
+      "licenseUrl": "https://huggingface.co/spaces/CompVis/stable-diffusion-license"
+    }
+  }
+}

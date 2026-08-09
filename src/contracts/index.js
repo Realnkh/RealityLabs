@@ -78,36 +78,74 @@ function createEvidence({
   };
 }
 
-// An assessment carries the derivation, not just the outcome. `decidingEvidenceIds`
-// names the records that actually moved the claim, and `decisionRule` names the
-// rule that fired. When a claim is unresolved nothing moved it, so the deciding
-// list is empty — the absence of evidence is the reason, and the interface must
-// be able to say that rather than pointing at an arbitrary record.
+const EVIDENCE_CLASS = Object.freeze({
+  DETERMINATE_POSITIVE: 'determinate_positive',
+  DETERMINATE_NEGATIVE: 'determinate_negative',
+  PROBABILISTIC_POSITIVE: 'probabilistic_positive',
+  PROBABILISTIC_NEGATIVE: 'probabilistic_negative',
+  INSUFFICIENT: 'insufficient',
+  OUT_OF_SCOPE: 'out_of_scope',
+});
+
+// Why an assessment landed where it did. `status` uses the spec's verdict
+// vocabulary, which has no term for "tested and not found" — that collapses
+// into `unresolved`. ASSESSMENT_BASIS keeps the distinction the pipeline
+// depends on: absent evidence and a negative test result are not the same
+// state, and a negative result must never be promoted into support.
+const ASSESSMENT_BASIS = Object.freeze({
+  NO_EVIDENCE: 'no_evidence',
+  ALL_EVIDENCE_EXCLUDED: 'all_evidence_excluded',
+  INSUFFICIENT_EVIDENCE: 'insufficient_evidence',
+  TESTED_NOT_DETECTED: 'tested_not_detected',
+  POSITIVE_EVIDENCE: 'positive_evidence',
+  CONFLICTING_EVIDENCE: 'conflicting_evidence',
+  OUT_OF_SCOPE: 'out_of_scope',
+});
+
+// Why a record was withheld from fusion. Exclusions are recorded rather than
+// dropped so a reviewer can see what was not counted, and why.
+//
+// INCOHERENT_CONFIDENCE covers a probabilistic record carrying no finite
+// confidence. Status is existence-based, so such a record would otherwise push
+// a claim to a verdict while saying nothing about how sure the model was.
+// Providers reject this themselves; fusion re-checks at the boundary because a
+// provider may be new, third-party, or wrong.
+const EXCLUSION_REASON = Object.freeze({
+  OBSERVATION_BINDING_MISMATCH: 'observation_binding_mismatch',
+  EXPIRED: 'expired',
+  INCOHERENT_CONFIDENCE: 'incoherent_confidence',
+});
+
 function createAssessment({
   claim,
   status,
   explanation,
   evidenceIds = [],
-  decidingEvidenceIds = [],
-  decisionRule = null,
-  evidenceClassCounts = {},
   assuranceLevel = 'A0',
+  basis = null,
+  contradictions = [],
+  excludedEvidence = [],
+  independentSourceCount = 0,
 }) {
   return {
     claim,
     status,
     explanation,
     evidenceIds,
-    decidingEvidenceIds,
-    decisionRule,
-    evidenceClassCounts,
     assuranceLevel,
+    basis,
+    contradictions,
+    excludedEvidence,
+    independentSourceCount,
   };
 }
 
 module.exports = {
+  ASSESSMENT_BASIS,
   ASSESSMENT_STATUS,
   CLAIMS,
+  EVIDENCE_CLASS,
+  EXCLUSION_REASON,
   createAssessment,
   createEvidence,
   resolvePointOfInterestId,

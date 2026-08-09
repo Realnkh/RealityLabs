@@ -4,130 +4,341 @@ const assert = require('node:assert/strict');
 const layer10 = require('../../src/layers/layer-10-evidence-fusion');
 const { CLAIMS, createEvidence } = require('../../src/contracts');
 
-function record(evidenceClass, overrides = {}) {
+const NOW = 1_784_832_000_000;
+const OBSERVATION_ID = 'observation-fusion-1';
+
+function observation() {
+  return { observationId: OBSERVATION_ID, observedAt: NOW };
+}
+
+function evidence(overrides = {}) {
   return createEvidence({
-    observationId: 'obs-1',
+    observationId: OBSERVATION_ID,
     layer: 6,
     claim: CLAIMS.MANIPULATION,
     method: 'test_method',
     result: 'test_result',
-    evidenceClass,
-    scope: 'test',
+    evidenceClass: 'insufficient',
+    // Fusion withholds a probabilistic record that carries no confidence, so
+    // the baseline record supplies one. Tests exercising that exclusion pass
+    // `confidence: null` explicitly.
+    confidence: 0.5,
+    scope: 'test scope',
+    timestamp: NOW,
+    freshnessMs: 10_000,
     ...overrides,
   });
 }
 
-async function fuse(evidence) {
-  const assessments = await layer10.evaluate({ evidence });
-  return Object.fromEntries(
-    assessments.map((assessment) => [assessment.claim, assessment])
-  );
+function assessmentFor(assessments, claim) {
+  return assessments.find((assessment) => assessment.claim === claim);
 }
 
-test('a claim with no records names the absent provider as the reason', async () => {
-  const { manipulation } = await fuse([]);
-
-  assert.equal(manipulation.status, 'unresolved');
-  assert.equal(manipulation.decisionRule, 'no_provider_returned_a_result');
-  assert.deepEqual(manipulation.decidingEvidenceIds, []);
-  assert.deepEqual(manipulation.evidenceClassCounts, {});
-});
-
-// The case that matters most today: records arrived and none of them moved the
-// claim. No record is responsible, so none may be named as deciding.
-test('records that move nothing leave the deciding list empty', async () => {
-  const evidence = [record('insufficient'), record('insufficient')];
-  const { manipulation } = await fuse(evidence);
-
-  assert.equal(manipulation.status, 'unresolved');
-  assert.equal(manipulation.decisionRule, 'nothing_moved_the_claim');
-  assert.deepEqual(manipulation.decidingEvidenceIds, []);
-  assert.equal(manipulation.evidenceIds.length, 2);
-  assert.deepEqual(manipulation.evidenceClassCounts, { insufficient: 2 });
-});
-
-test('a probabilistic negative still moves nothing', async () => {
-  const { manipulation } = await fuse([
-    record('insufficient'),
-    record('probabilistic_negative'),
-  ]);
-
-  assert.equal(manipulation.status, 'unresolved');
-  assert.equal(manipulation.decisionRule, 'nothing_moved_the_claim');
-  assert.deepEqual(manipulation.decidingEvidenceIds, []);
-  assert.deepEqual(manipulation.evidenceClassCounts, {
-    insufficient: 1,
-    probabilistic_negative: 1,
+async function fuse(items, options = {}) {
+  return layer10.evaluate({
+    evidence: items,
+    observation: observation(),
+    now: NOW,
+    ...options,
   });
+}
+
+test('withholds evidence bound to a different observation', async () => {
+  const foreign = evidence({
+    observationId: 'observation-from-another-frame',
+    evidenceClass: 'probabilistic_positive',
+    confidence: 0.9,
+  });
+
+  const manipulation = assessmentFor(await fuse([foreign]), CLAIMS.MANIPULATION);
+
+  assert.equal(manipulation.status, 'unresolved');
+  assert.equal(manipulation.basis, 'all_evidence_excluded');
+  assert.equal(manipulation.evidenceIds.length, 0);
+  assert.deepEqual(manipulation.excludedEvidence, [
+    {
+      evidenceId: foreign.evidenceId,
+      claim: CLAIMS.MANIPULATION,
+      reason: 'observation_binding_mismatch',
+    },
+  ]);
 });
 
-test('a determinate negative disputes the claim and is named', async () => {
-  const failing = record('determinate_negative');
-  const { manipulation } = await fuse([record('insufficient'), failing]);
+test('a foreign probabilistic positive cannot make a claim suspicious', async () => {
+  const foreign = evidence({
+    observationId: 'observation-from-another-frame',
+    evidenceClass: 'probabilistic_positive',
+    confidence: 0.99,
+  });
 
-  assert.equal(manipulation.status, 'disputed');
-  assert.equal(manipulation.decisionRule, 'determinate_negative_present');
-  assert.deepEqual(manipulation.decidingEvidenceIds, [failing.evidenceId]);
+  const manipulation = assessmentFor(await fuse([foreign]), CLAIMS.MANIPULATION);
+
+  assert.notEqual(manipulation.status, 'suspicious');
 });
 
-test('a probabilistic positive makes the claim suspicious and is named', async () => {
-  const signal = record('probabilistic_positive');
-  const { manipulation } = await fuse([record('insufficient'), signal]);
+test('withholds evidence that has expired', async () => {
+  const stale = evidence({
+    evidenceClass: 'probabilistic_positive',
+    confidence: 0.88,
+    timestamp: NOW - 10_001,
+    freshnessMs: 10_000,
+  });
+
+  const manipulation = assessmentFor(await fuse([stale]), CLAIMS.MANIPULATION);
+
+  assert.equal(manipulation.basis, 'all_evidence_excluded');
+  assert.equal(manipulation.excludedEvidence[0].reason, 'expired');
+});
+
+test('keeps evidence inside its freshness window', async () => {
+  const fresh = evidence({
+    evidenceClass: 'probabilistic_positive',
+    confidence: 0.88,
+    timestamp: NOW - 9_999,
+    freshnessMs: 10_000,
+  });
+
+  const manipulation = assessmentFor(await fuse([fresh]), CLAIMS.MANIPULATION);
 
   assert.equal(manipulation.status, 'suspicious');
-  assert.equal(manipulation.decisionRule, 'probabilistic_positive_present');
-  assert.deepEqual(manipulation.decidingEvidenceIds, [signal.evidenceId]);
+  assert.equal(manipulation.excludedEvidence.length, 0);
 });
 
-test('a determinate positive supports the claim and is named', async () => {
-  const passing = record('determinate_positive');
-  const { manipulation } = await fuse([record('insufficient'), passing]);
+test('evidence without a freshness window does not expire', async () => {
+  const undated = evidence({
+    evidenceClass: 'probabilistic_positive',
+    confidence: 0.5,
+    timestamp: NOW - 10_000_000,
+    freshnessMs: 0,
+  });
 
-  assert.equal(manipulation.status, 'supported');
-  assert.equal(manipulation.decisionRule, 'determinate_positive_present');
-  assert.deepEqual(manipulation.decidingEvidenceIds, [passing.evidenceId]);
+  const manipulation = assessmentFor(await fuse([undated]), CLAIMS.MANIPULATION);
+
+  assert.equal(manipulation.excludedEvidence.length, 0);
+  assert.equal(manipulation.status, 'suspicious');
 });
 
-// Precedence is the fusion rule, and the log has to be able to show it: a
-// decisive failure outranks a passing check within the same claim.
-test('a determinate negative outranks a determinate positive', async () => {
-  const failing = record('determinate_negative');
-  const { manipulation } = await fuse([record('determinate_positive'), failing]);
+test('a negative test result is distinguished from absent evidence', async () => {
+  const tested = evidence({
+    evidenceClass: 'probabilistic_negative',
+    result: 'no_synthetic_media_signal_detected',
+    confidence: 0.72,
+  });
 
-  assert.equal(manipulation.status, 'disputed');
-  assert.deepEqual(manipulation.decidingEvidenceIds, [failing.evidenceId]);
+  const [assessments, empty] = [
+    await fuse([tested]),
+    await fuse([]),
+  ];
+  const testedClaim = assessmentFor(assessments, CLAIMS.MANIPULATION);
+  const absentClaim = assessmentFor(empty, CLAIMS.MANIPULATION);
+
+  // Both remain unresolved — a negative result is never support ...
+  assert.equal(testedClaim.status, 'unresolved');
+  assert.equal(absentClaim.status, 'unresolved');
+  // ... but the two states stay distinguishable.
+  assert.equal(testedClaim.basis, 'tested_not_detected');
+  assert.equal(absentClaim.basis, 'no_evidence');
+  assert.notEqual(testedClaim.explanation, absentClaim.explanation);
 });
 
-test('an all-out-of-scope claim is not applicable and names every record', async () => {
-  const first = record('out_of_scope', { claim: CLAIMS.LIVE_PRESENCE });
-  const second = record('out_of_scope', { claim: CLAIMS.LIVE_PRESENCE });
-  const { live_presence: livePresence } = await fuse([first, second]);
+test('a negative test result never implies authenticity', async () => {
+  const tested = evidence({
+    evidenceClass: 'probabilistic_negative',
+    confidence: 0.9,
+  });
 
-  assert.equal(livePresence.status, 'not_applicable');
-  assert.equal(livePresence.decisionRule, 'every_record_out_of_scope');
-  assert.deepEqual(livePresence.decidingEvidenceIds, [
-    first.evidenceId,
-    second.evidenceId,
-  ]);
+  const manipulation = assessmentFor(await fuse([tested]), CLAIMS.MANIPULATION);
+
+  assert.notEqual(manipulation.status, 'supported');
+  // The explanation must actively disclaim authenticity rather than merely
+  // avoid the word — "not detected" is the ceiling this claim can reach.
+  assert.match(manipulation.explanation, /does not establish/i);
+  assert.match(manipulation.explanation, /not detected/i);
 });
 
-test('one out-of-scope record among others does not make the claim not applicable', async () => {
-  const { manipulation } = await fuse([
-    record('out_of_scope'),
-    record('insufficient'),
-  ]);
+test('counts correlated evidence as one independent source', async () => {
+  const sharedGroup = 'synthetic_media_detection:pilot-2026-01';
+  const items = [
+    evidence({
+      evidenceClass: 'probabilistic_positive',
+      confidence: 0.8,
+      independenceGroup: sharedGroup,
+    }),
+    evidence({
+      evidenceClass: 'probabilistic_positive',
+      confidence: 0.82,
+      independenceGroup: sharedGroup,
+    }),
+    evidence({
+      evidenceClass: 'probabilistic_positive',
+      confidence: 0.79,
+      independenceGroup: 'lighting_consistency:other-model',
+    }),
+  ];
 
+  const manipulation = assessmentFor(await fuse(items), CLAIMS.MANIPULATION);
+
+  assert.equal(manipulation.evidenceIds.length, 3);
+  assert.equal(manipulation.independentSourceCount, 2);
+});
+
+test('records contradicting determinate results', async () => {
+  const items = [
+    evidence({
+      claim: CLAIMS.INTEGRITY,
+      evidenceClass: 'determinate_positive',
+      independenceGroup: 'hash_match',
+    }),
+    evidence({
+      claim: CLAIMS.INTEGRITY,
+      evidenceClass: 'determinate_negative',
+      independenceGroup: 'signature_check',
+    }),
+  ];
+
+  const integrity = assessmentFor(await fuse(items), CLAIMS.INTEGRITY);
+
+  assert.equal(integrity.status, 'disputed');
+  assert.equal(integrity.basis, 'conflicting_evidence');
+  assert.equal(integrity.contradictions.length, 1);
+  assert.equal(
+    integrity.contradictions[0].reason,
+    'determinate_results_disagree'
+  );
+  assert.equal(integrity.contradictions[0].evidenceIds.length, 2);
+});
+
+test('records probabilistic disagreement only across independent sources', async () => {
+  const across = [
+    evidence({ evidenceClass: 'probabilistic_positive', independenceGroup: 'model_a' }),
+    evidence({ evidenceClass: 'probabilistic_negative', independenceGroup: 'model_b' }),
+  ];
+  const within = [
+    evidence({ evidenceClass: 'probabilistic_positive', independenceGroup: 'model_a' }),
+    evidence({ evidenceClass: 'probabilistic_negative', independenceGroup: 'model_a' }),
+  ];
+
+  const disagreeing = assessmentFor(await fuse(across), CLAIMS.MANIPULATION);
+  const sameSource = assessmentFor(await fuse(within), CLAIMS.MANIPULATION);
+
+  assert.equal(disagreeing.contradictions.length, 1);
+  assert.equal(
+    disagreeing.contradictions[0].reason,
+    'probabilistic_results_disagree'
+  );
+  assert.equal(sameSource.contradictions.length, 0);
+});
+
+// Status is existence-based, so a probabilistic record with no confidence would
+// otherwise carry a claim to a verdict while saying nothing about how sure the
+// model was.
+test('withholds probabilistic evidence that carries no confidence', async () => {
+  const items = [
+    evidence({ evidenceClass: 'probabilistic_positive', confidence: null }),
+  ];
+
+  const manipulation = assessmentFor(await fuse(items), CLAIMS.MANIPULATION);
+
+  assert.equal(manipulation.evidenceIds.length, 0);
+  assert.equal(manipulation.excludedEvidence.length, 1);
+  assert.equal(
+    manipulation.excludedEvidence[0].reason,
+    'incoherent_confidence'
+  );
   assert.equal(manipulation.status, 'unresolved');
-  assert.equal(manipulation.decisionRule, 'nothing_moved_the_claim');
+  assert.equal(manipulation.basis, 'all_evidence_excluded');
 });
 
-test('every deciding id resolves against the claim evidence list', async () => {
-  const { manipulation } = await fuse([
-    record('insufficient'),
-    record('probabilistic_positive'),
-  ]);
+test('withholds a probabilistic negative with a non-finite confidence', async () => {
+  for (const confidence of [null, undefined, Number.NaN]) {
+    const items = [
+      evidence({ evidenceClass: 'probabilistic_negative', confidence }),
+    ];
+    const manipulation = assessmentFor(await fuse(items), CLAIMS.MANIPULATION);
 
-  for (const id of manipulation.decidingEvidenceIds) {
-    assert.ok(manipulation.evidenceIds.includes(id));
+    assert.equal(
+      manipulation.excludedEvidence[0]?.reason,
+      'incoherent_confidence',
+      `confidence ${String(confidence)} should be withheld`
+    );
+  }
+});
+
+// A hash either matched or it did not; no confidence is meaningful there.
+test('determinate evidence is admitted without a confidence', async () => {
+  const items = [
+    evidence({
+      claim: CLAIMS.INTEGRITY,
+      evidenceClass: 'determinate_positive',
+      confidence: null,
+    }),
+  ];
+
+  const integrity = assessmentFor(await fuse(items), CLAIMS.INTEGRITY);
+
+  assert.equal(integrity.excludedEvidence.length, 0);
+  assert.equal(integrity.evidenceIds.length, 1);
+});
+
+test('insufficient and out_of_scope evidence is admitted without a confidence', async () => {
+  for (const evidenceClass of ['insufficient', 'out_of_scope']) {
+    const items = [evidence({ evidenceClass, confidence: null })];
+    const manipulation = assessmentFor(await fuse(items), CLAIMS.MANIPULATION);
+
+    assert.equal(
+      manipulation.excludedEvidence.length,
+      0,
+      `${evidenceClass} should not be withheld for lacking confidence`
+    );
+  }
+});
+
+test('a confidence of zero is a real value and stays admitted', async () => {
+  const items = [
+    evidence({ evidenceClass: 'probabilistic_negative', confidence: 0 }),
+  ];
+
+  const manipulation = assessmentFor(await fuse(items), CLAIMS.MANIPULATION);
+
+  assert.equal(manipulation.excludedEvidence.length, 0);
+  assert.equal(manipulation.evidenceIds.length, 1);
+});
+
+test('reports the highest assurance level among contributing evidence', async () => {
+  const items = [
+    evidence({ claim: CLAIMS.PROVENANCE, assuranceLevel: 'A2' }),
+    evidence({ claim: CLAIMS.PROVENANCE, assuranceLevel: 'A0' }),
+    evidence({ claim: CLAIMS.PROVENANCE, assuranceLevel: 'A1' }),
+  ];
+
+  const provenance = assessmentFor(await fuse(items), CLAIMS.PROVENANCE);
+
+  assert.equal(provenance.assuranceLevel, 'A2');
+});
+
+test('excluded evidence does not raise the reported assurance level', async () => {
+  const items = [
+    evidence({ claim: CLAIMS.PROVENANCE, assuranceLevel: 'A0' }),
+    evidence({
+      claim: CLAIMS.PROVENANCE,
+      assuranceLevel: 'A4',
+      observationId: 'observation-from-another-frame',
+    }),
+  ];
+
+  const provenance = assessmentFor(await fuse(items), CLAIMS.PROVENANCE);
+
+  assert.equal(provenance.assuranceLevel, 'A0');
+  assert.equal(provenance.excludedEvidence.length, 1);
+});
+
+test('claims with no provider result stay unresolved with no evidence', async () => {
+  const assessments = await fuse([]);
+
+  for (const assessment of assessments) {
+    assert.equal(assessment.status, 'unresolved');
+    assert.equal(assessment.basis, 'no_evidence');
+    assert.equal(assessment.evidenceIds.length, 0);
+    assert.equal(assessment.independentSourceCount, 0);
   }
 });

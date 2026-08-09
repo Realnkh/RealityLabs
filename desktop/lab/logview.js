@@ -22,16 +22,29 @@
     ['6D', 'processingProfile', 'Processing'],
   ];
 
-  // Layer 10's rules, phrased for a reader. The rule ids come from the fusion
-  // layer itself so the log never re-derives a status and drifts from it.
-  const RULE_TEXT = {
-    no_provider_returned_a_result: 'no provider returned a result for this claim',
-    determinate_negative_present: 'a determinate check failed',
-    probabilistic_positive_present: 'a model raised a probabilistic signal',
-    determinate_positive_present: 'a determinate check passed',
-    every_record_out_of_scope: 'every record was out of scope',
-    nothing_moved_the_claim:
-      'records arrived, but none moved the claim in either direction',
+  // Layer 10's ASSESSMENT_BASIS, phrased for a reader. The values come from the
+  // fusion layer itself so the log never re-derives a status and drifts from it.
+  //
+  // `status` uses the spec's verdict vocabulary, which has no term for "tested
+  // and not found"; `basis` is where that distinction survives, so the log shows
+  // it rather than the status alone.
+  const BASIS_TEXT = {
+    no_evidence: 'no provider returned a result for this claim',
+    all_evidence_excluded:
+      'every record was withheld at the fusion boundary — see excluded below',
+    insufficient_evidence:
+      'records arrived, but none of them could move the claim',
+    tested_not_detected:
+      'the tests ran and found nothing — which is not proof of authenticity',
+    positive_evidence: 'evidence supports the claim within its stated scope',
+    conflicting_evidence: 'credible evidence disagrees',
+    out_of_scope: 'this claim does not apply to the observation',
+  };
+
+  const EXCLUSION_TEXT = {
+    observation_binding_mismatch: 'bound to a different observation',
+    expired: 'outside its freshness window',
+    incoherent_confidence: 'probabilistic result carried no finite confidence',
   };
 
   const elements = {
@@ -118,16 +131,31 @@
       return { tag, name, connected };
     });
 
-    const claims = trace.assessments.map((assessment) => ({
-      claim: assessment.claim,
-      status: assessment.status,
-      rule: assessment.decisionRule,
-      counts: assessment.evidenceClassCounts || {},
-      totalRecords: (assessment.evidenceIds || []).length,
-      deciding: (assessment.decidingEvidenceIds || [])
+    const claims = trace.assessments.map((assessment) => {
+      const records = (assessment.evidenceIds || [])
         .map((id) => evidenceById.get(id))
-        .filter(Boolean),
-    }));
+        .filter(Boolean);
+      const counts = {};
+      for (const record of records) {
+        counts[record.evidenceClass] = (counts[record.evidenceClass] || 0) + 1;
+      }
+
+      return {
+        claim: assessment.claim,
+        status: assessment.status,
+        basis: assessment.basis,
+        counts,
+        totalRecords: records.length,
+        contradictions: assessment.contradictions || [],
+        independentSourceCount: assessment.independentSourceCount || 0,
+        // Records fusion withheld, with the reason. These are the ones that did
+        // not count, which is exactly what a reader needs to see.
+        excluded: (assessment.excludedEvidence || []).map((entry) => ({
+          record: evidenceById.get(entry.evidenceId) || null,
+          reason: entry.reason,
+        })),
+      };
+    });
 
     const observation = {
       traceId: trace.traceId,
@@ -159,7 +187,7 @@
       ...trace.evidence.map(
         (record) => `${record.layer} ${record.method} ${record.result} ${record.evidenceClass}`
       ),
-      ...claims.map((claim) => `${claim.claim} ${claim.status} ${claim.rule}`),
+      ...claims.map((claim) => `${claim.claim} ${claim.status} ${claim.basis}`),
       observation.action,
     ]
       .filter(Boolean)
@@ -265,27 +293,53 @@
     node.append(head);
 
     node.append(
-      el('p', 'claim-rule', RULE_TEXT[claim.rule] || claim.rule || 'no rule recorded')
+      el(
+        'p',
+        'claim-rule',
+        BASIS_TEXT[claim.basis] || claim.basis || 'no basis recorded'
+      )
     );
 
     const tally = Object.entries(claim.counts)
       .map(([evidenceClass, count]) => `${count} ${evidenceClass.replaceAll('_', ' ')}`)
       .join(' · ');
-    if (tally) node.append(el('p', 'claim-tally', tally));
+    if (tally) {
+      const independence =
+        claim.independentSourceCount > 0
+          ? ` · ${claim.independentSourceCount} independent source${claim.independentSourceCount === 1 ? '' : 's'}`
+          : '';
+      node.append(el('p', 'claim-tally', `${tally}${independence}`));
+    }
 
-    if (claim.deciding.length > 0) {
-      const list = el('ul', 'records deciding');
-      for (const record of claim.deciding) list.append(recordNode(record));
-      node.append(el('p', 'claim-sub', 'decided by'));
-      node.append(list);
-    } else if (claim.totalRecords > 0) {
+    for (const contradiction of claim.contradictions) {
       node.append(
         el(
           'p',
           'claim-sub muted',
-          'no record moved this claim — the shortfall is the reason'
+          `contradiction: ${humanize(contradiction.reason).toLowerCase()}`
         )
       );
+    }
+
+    // What did not count, and why. An excluded record is withheld rather than
+    // downweighted, so naming it is the only way a reader can see it happened.
+    if (claim.excluded.length > 0) {
+      node.append(el('p', 'claim-sub', 'withheld from fusion'));
+      const list = el('ul', 'records deciding');
+      for (const entry of claim.excluded) {
+        const row = entry.record
+          ? recordNode(entry.record)
+          : el('li', 'record tone-insufficient');
+        row.append(
+          el(
+            'span',
+            'rec-conf',
+            EXCLUSION_TEXT[entry.reason] || entry.reason
+          )
+        );
+        list.append(row);
+      }
+      node.append(list);
     }
 
     return node;
@@ -476,7 +530,7 @@
     lines.push('  why these scores:');
     for (const claim of observation.claims) {
       lines.push(
-        `    ${claim.claim} -> ${claim.status}  (${RULE_TEXT[claim.rule] || claim.rule})`
+        `    ${claim.claim} -> ${claim.status}  (${BASIS_TEXT[claim.basis] || claim.basis})`
       );
     }
     if (observation.action) lines.push(`  action: ${observation.action}`);

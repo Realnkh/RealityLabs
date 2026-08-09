@@ -33,13 +33,21 @@ async function runValidationSession(request, options = {}) {
     // Layers read the tracer as plain context data; they never import it.
     tracer,
   };
+  const contextAnalysis = request.contextAnalysis
+    ? {
+        ...request.contextAnalysis,
+        observationId: observation.observationId,
+      }
+    : null;
 
   const providerEvidence = await Promise.all([
     tracer.stage('layer-03', () => layer03.evaluate(providerContext)),
     tracer.stage('layer-04', () => layer04.evaluate(providerContext)),
     tracer.stage('layer-05', () => layer05.evaluate(providerContext)),
     tracer.stage('layer-06', () => layer06.evaluate(providerContext)),
-    tracer.stage('layer-07', () => layer07.evaluate(providerContext)),
+    tracer.stage('layer-07', () =>
+      layer07.evaluate({ ...providerContext, contextAnalysis })
+    ),
     tracer.stage('layer-08', () => layer08.evaluate(providerContext)),
     tracer.stage('layer-09', () => layer09.evaluate(providerContext)),
   ]);
