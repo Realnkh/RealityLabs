@@ -13,6 +13,8 @@ const {
 const compositeBoundaryConsistency = require(
   './layer-06e-composite-boundary-consistency'
 );
+const perioralCoupling = require('./layer-06f-perioral-coupling');
+const periocularCoupling = require('./layer-06g-periocular-coupling');
 
 // The orchestrator may inject a tracer as plain context data so the monitor can
 // time each subprovider separately. Without one, the subprovider simply runs.
@@ -103,6 +105,14 @@ async function evaluate(context) {
   const compositeBoundaryEvidence = await stage('layer-06e', () =>
     compositeBoundaryConsistency.evaluate(context)
   );
+  const perioralCouplingEvidence = await perioralCoupling.evaluate({
+    ...context,
+    processingEnvelope: envelopeFor('perioral_coupling'),
+  });
+  const periocularCouplingEvidence = await periocularCoupling.evaluate({
+    ...context,
+    processingEnvelope: envelopeFor('periocular_coupling'),
+  });
   return [
     telemetryEvidence,
     lightingEvidence,
@@ -110,6 +120,8 @@ async function evaluate(context) {
     syntheticMediaEvidence,
     processingProfileEvidence,
     compositeBoundaryEvidence,
+    perioralCouplingEvidence,
+    periocularCouplingEvidence,
   ];
 }
 
