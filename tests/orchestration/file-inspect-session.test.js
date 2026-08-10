@@ -188,11 +188,11 @@ test('an undecoded file yields no visual telemetry and no manipulation verdict',
   assert.equal(telemetry.result, 'no_decoded_pixels_in_pipeline');
   assert.equal(telemetry.details.pixelsDecoded, false);
   assert.equal(statusOf(result, 'manipulation'), 'unresolved');
-  // Layer 6 still emits its own record plus one per subprovider (6A–6E).
+  // Layer 6 still emits its own record plus one per subprovider (6A–6G).
   assert.equal(
     result.assessments.find((item) => item.claim === 'manipulation')
       .evidenceIds.length,
-    6
+    8
   );
 });
 

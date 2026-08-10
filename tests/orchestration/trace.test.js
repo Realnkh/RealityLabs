@@ -60,14 +60,16 @@ test('the trace times Layer 6 subproviders independently of Layer 6', async () =
     'layer-06c',
     'layer-06d',
     'layer-06e',
+    'layer-06f',
+    'layer-06g',
   ]) {
     assert.equal(byId[id].status, 'ok', `${id} should have run`);
     assert.equal(byId[id].group, 'subprovider');
     assert.equal(byId[id].evidenceIds.length, 1, `${id} emits one record`);
   }
 
-  // Layer 6 returns its own telemetry record plus the five subprovider records.
-  assert.equal(byId['layer-06'].evidenceIds.length, 6);
+  // Layer 6 returns its own telemetry record plus the seven subprovider records.
+  assert.equal(byId['layer-06'].evidenceIds.length, 8);
 });
 
 test('stage evidence ids resolve against the trace evidence list', async () => {

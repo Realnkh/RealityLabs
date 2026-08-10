@@ -105,14 +105,18 @@ async function evaluate(context) {
   const compositeBoundaryEvidence = await stage('layer-06e', () =>
     compositeBoundaryConsistency.evaluate(context)
   );
-  const perioralCouplingEvidence = await perioralCoupling.evaluate({
-    ...context,
-    processingEnvelope: envelopeFor('perioral_coupling'),
-  });
-  const periocularCouplingEvidence = await periocularCoupling.evaluate({
-    ...context,
-    processingEnvelope: envelopeFor('periocular_coupling'),
-  });
+  const perioralCouplingEvidence = await stage('layer-06f', () =>
+    perioralCoupling.evaluate({
+      ...context,
+      processingEnvelope: envelopeFor('perioral_coupling'),
+    })
+  );
+  const periocularCouplingEvidence = await stage('layer-06g', () =>
+    periocularCoupling.evaluate({
+      ...context,
+      processingEnvelope: envelopeFor('periocular_coupling'),
+    })
+  );
   return [
     telemetryEvidence,
     lightingEvidence,

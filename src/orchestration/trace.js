@@ -96,6 +96,20 @@ const STAGE_CATALOG = Object.freeze({
     wave: 1,
     role: 'Tests whether both sides of a blend join behave like one capture.',
   }),
+  'layer-06f': Object.freeze({
+    layer: '6F',
+    name: 'Perioral coupling',
+    group: 'subprovider',
+    wave: 1,
+    role: 'Tests whether mouth motion couples to the rest of the face.',
+  }),
+  'layer-06g': Object.freeze({
+    layer: '6G',
+    name: 'Periocular coupling',
+    group: 'subprovider',
+    wave: 1,
+    role: 'Tests whether eye-region motion couples to the rest of the face.',
+  }),
   'layer-07': Object.freeze({
     layer: 7,
     name: 'Context corroboration',
