@@ -174,7 +174,7 @@ function buildCorpusItem(entry) {
   };
 }
 
-function buildCorpus(entries, { seed = 'reality-lens' } = {}) {
+function buildCorpus(entries, { seed = 'transparency' } = {}) {
   const items = entries
     .filter((entry) => isMediaPath(entry.relativePath))
     .map(buildCorpusItem);

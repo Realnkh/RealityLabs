@@ -34,7 +34,7 @@ ONNX export), plus the 6C pilot dataset tooling. None of it is wired into
 
 ## Architecture
 
-Reality Lens is an Electron screen-validation companion implementing the 12-layer
+Transparency is an Electron screen-validation companion implementing the 12-layer
 evidence pipeline specified in [LAYERED_VALIDATION_MODEL.md](LAYERED_VALIDATION_MODEL.md).
 That document is the source of truth; code mirrors its numbering. Each layer has a
 README explaining its scope.

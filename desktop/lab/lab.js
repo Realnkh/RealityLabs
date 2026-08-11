@@ -2,7 +2,7 @@
 // talks to the others only through window.Lab, because classic scripts share one
 // global namespace.
 (() => {
-  const bridge = window.realityLensLab;
+  const bridge = window.transparencyLab;
 
   const bootstrapListeners = [];
   let bootstrapValue = null;

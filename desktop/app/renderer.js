@@ -1,4 +1,4 @@
-const bridge = window.realityLens;
+const bridge = window.transparency;
 const poiDiscovery = window.PoiDiscovery;
 const frameHash = window.FrameHash;
 

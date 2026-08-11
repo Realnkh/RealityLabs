@@ -88,7 +88,7 @@
     frameFingerprint,
     sampledAt = Date.now(),
     testedScope = 'Current Layer 1 point of interest',
-    model = { name: 'reality-lens-lighting', version: 'unversioned' },
+    model = { name: 'transparency-lighting', version: 'unversioned' },
     thresholds = {},
   }) {
     const anomalyThreshold = thresholds.anomaly ?? 0.8;

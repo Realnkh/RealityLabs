@@ -278,7 +278,7 @@
     sequenceFingerprint,
     sampledAt = Date.now(),
     testedScope = 'Visible faces in the current rendered screen observation',
-    model = { name: 'reality-lens-facial-mapping', version: 'unversioned' },
+    model = { name: 'transparency-facial-mapping', version: 'unversioned' },
     temporalWindow,
     thresholds = {},
   }) {

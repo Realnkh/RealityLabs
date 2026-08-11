@@ -1,6 +1,6 @@
-# Reality Lens
+# Transparency
 
-Reality Lens is a Windows-first, always-on-top screen validation companion. It
+Transparency is a Windows-first, always-on-top screen validation companion. It
 is an early Cluely-style interface for the layered content-validation
 architecture in this repository.
 
@@ -154,7 +154,7 @@ npm.cmd install
 npm.cmd start
 ```
 
-On Windows, you can also double-click `start-reality-lens.cmd` from the project
+On Windows, you can also double-click `start-transparency.cmd` from the project
 folder. The launcher automatically changes to the correct directory.
 
 Then:
