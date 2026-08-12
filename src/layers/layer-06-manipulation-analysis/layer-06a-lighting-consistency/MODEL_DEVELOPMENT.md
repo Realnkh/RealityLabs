@@ -219,9 +219,32 @@ The export has one static `1×3×384×384` input and three outputs:
 
 Compare ONNX and PyTorch results on held-out images before deployment.
 
-## 10. Connect the local worker
+## 10. Produce the Chrome release artifact
 
-The Electron adapter should remain thin:
+The FP32 ONNX export is a development artifact, not automatically the extension
+artifact. Follow the release pipeline in
+[`CHROME_EXTENSION_TARGET.md`](../../../../CHROME_EXTENSION_TARGET.md): optimize
+the graph, produce a static INT8 candidate, compare FP32 and INT8 on the same
+held-out set, recalibrate from the INT8 outputs, verify ONNX Runtime Web parity on
+WASM and WebGPU, and benchmark representative Chrome hardware.
+
+Do **not** reuse this guide's FP32 thresholds after quantization. Compression can
+move all three outputs, including the sufficiency and localization gates that
+decide whether the provider may speak. The compressed artifact needs its own
+model version, SHA-256 digest, calibration version, limitations, and
+`thresholdsValidated` state.
+
+Static INT8 is the first candidate for this MobileNetV3-Small CNN. A smaller
+input, pruned model, float16 model, or distilled student is acceptable only when
+it is trained and evaluated as a new model. Resizing a `384 x 384` model to a
+smaller input only at runtime is not compression; it is an unvalidated input
+distribution change.
+
+## 11. Connect the local worker
+
+The platform adapter should remain thin. In Chrome, inference runs in a dedicated
+worker owned by the offscreen document; in Electron, the trusted renderer worker
+is the equivalent development boundary:
 
 1. Receive the Layer 1 POI plus 10–20% surrounding context.
 2. Letterbox it to `384×384`.
@@ -232,15 +255,16 @@ The Electron adapter should remain thin:
 6. Pass the tensors to `runtime/postprocess.js`, along with the `thresholds`
    block from the calibration artifact. Passing no thresholds falls back to
    built-in defaults that were never fitted to your model.
-7. Send the resulting structured model result through the existing sanitized
-   IPC path.
+7. Send the resulting structured model result through the platform's sanitized
+   message boundary: extension messaging in Chrome, IPC in Electron.
 8. Let Layer 2 attach the authoritative observation ID.
 9. Let Layer 6A validate the frame binding and create evidence.
 
-Start with WebAssembly for compatibility, then benchmark WebGPU. Keep the model
-loaded between scans and allow only one inference job at a time.
+Use WebAssembly as the compatibility baseline and enable WebGPU only after parity
+and performance tests pass for the packaged artifact. Keep the model loaded only
+inside the active analyzer lifecycle and allow one inference job at a time.
 
-## 11. Improve the baseline
+## 12. Improve the baseline
 
 The baseline transformations alter exposure, color temperature, and gamma.
 They do not yet model actual three-dimensional light transport. Improve them in

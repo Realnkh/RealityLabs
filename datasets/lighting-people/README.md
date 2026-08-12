@@ -363,8 +363,9 @@ cannot provide.
 This dataset feeds model development only. It is not read at runtime. Layer 6A
 ([`../../src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/`](../../src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/))
 never receives pixels — it consumes a structured `LightingModelResult` from a
-local renderer worker. That worker does not exist yet; this corpus is what would
-be used to train and calibrate it.
+local measurement worker: Chrome offscreen worker in the product target or
+trusted Electron renderer worker in the development harness. That worker does
+not exist yet; this corpus is what would be used to train and calibrate it.
 
 ## Handling images of real people
 

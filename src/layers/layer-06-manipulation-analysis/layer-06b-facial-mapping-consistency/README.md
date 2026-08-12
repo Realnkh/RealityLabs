@@ -20,7 +20,7 @@ generation systems can preserve stable geometry.
 
 ```text
 Local face detector and tracker
-→ short-lived landmark sequence in renderer worker
+→ short-lived landmark sequence in Chrome offscreen worker or trusted Electron renderer
 → aggregate metrics and bounded findings
 → raw landmarks discarded
 → fingerprint-bound FacialMappingModelResult
@@ -73,7 +73,8 @@ Until a local face-landmark model is connected, the provider returns
 landmark tracker and turns raw face tracks into the sanitized result this
 provider accepts. Landmark coordinates, aligned shapes, and the mean face shape
 are computed there and dropped; only counts, normalized bounds, and metrics in
-`[0, 1]` cross into the main process. A test walks the returned object and fails
+`[0, 1]` cross into the Chrome extension message boundary or Electron main
+process. A test walks the returned object and fails
 on anything coordinate-shaped, so the guarantee is checked rather than assumed.
 
 Geometry is compared after generalized Procrustes alignment so that head turns,

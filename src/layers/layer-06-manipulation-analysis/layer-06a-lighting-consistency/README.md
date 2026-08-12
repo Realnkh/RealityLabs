@@ -10,8 +10,10 @@ configured model did not detect the tested signal.
 
 ## Runtime boundary
 
-Raw pixels should remain in a local renderer worker. The worker returns a
-structured `LightingModelResult` bound to the frame fingerprint. Layer 2 adds
+Raw pixels should remain in a local measurement worker: the Chrome offscreen
+worker in the product target or trusted Electron renderer worker in the
+development harness. The worker returns a structured `LightingModelResult`
+bound to the frame fingerprint. Layer 2 adds
 the authoritative observation ID created by Layer 1, and this provider validates
 both bindings before creating an `EvidenceRecord`.
 

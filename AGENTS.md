@@ -43,7 +43,9 @@ Details and rationale for each are in `CLAUDE.md`:
 
 ## Conventions
 
-- Plain CommonJS, Node 22+, no build step, no runtime deps beyond Electron.
+- The current Electron harness and shared core are plain CommonJS on Node 22+
+  with no build step or runtime deps beyond Electron. A future build step may be
+  scoped to `extension/`; `src/` stays platform-neutral.
 - Python appears only under `layer-06c-synthetic-media-detection/training/` and is not
   part of `npm test`.
 - Every new subprovider follows the normalize → bind → freshness → confidence →

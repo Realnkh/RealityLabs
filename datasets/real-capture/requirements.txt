@@ -1,0 +1,6 @@
+# Same two libraries as every other trainer here. The third line is optional:
+# ffmpeg on PATH is preferred, and imageio-ffmpeg only supplies a bundled binary
+# when you cannot install one system-wide. Nothing imports it at module scope.
+numpy>=2,<3
+Pillow>=10,<13
+# imageio-ffmpeg>=0.5

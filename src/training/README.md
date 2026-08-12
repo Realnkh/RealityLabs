@@ -55,6 +55,47 @@ The vocabulary is the runtime finding vocabulary minus `unknown_synthetic_signal
 may not. Bounds use the house convention (normalized, top-left origin); the
 conversion to YOLO's centre origin happens only at export, in `toYoloLine`.
 
+### Two axes, two exports, two models
+
+A region carries *what was done* (`manipulation_type`) and, optionally, *where
+the join is* (`boundary_kind`). They are recorded together and exported apart:
+
+| Axis | Vocabulary | Export | Consumer |
+|---|---|---|---|
+| `manipulation_type` | `face_swap`, `inpainting`, … | `labels/*.txt` + `data.yaml` | 6C detector |
+| `boundary_kind` + `boundary_signals` | `hairline`, `jawline`, `subject_background`, … | `boundaries.csv` | 6E composite boundary |
+
+One drawn box can feed both. That is the whole point — annotation time is the
+scarce resource, so a single pass should supply every provider it legitimately
+can.
+
+**A join location never becomes a detection class.** Folding `hairline` into the
+YOLO class list would put "where" and "what" in one head, and 6C and 6E would
+then fail together — one voice at Layer 10, not two. A test asserts no boundary
+kind appears in `DETECTION_CLASSES`. Sharing a corpus is free; sharing a model
+costs a vote.
+
+`boundary_kind` defaults to **null**, never to a kind. Most regions are not join
+annotations, and a guessed seam becomes ground truth a model trains on — the
+same reasoning behind an abstaining layer reporting `anomaly: null` rather
+than `0`.
+
+**Authentic joins are exported, not discarded.** 6E asks whether both sides of a
+join behave like one capture, so an intact hairline is a positive example of
+continuity rather than a rejected negative. It exports with
+`continuity=continuous` and no signals, because an authentic join showing a
+"blend seam" is a contradiction. `boundaryExportWarnings()` says so out loud
+when a corpus has seams and no clean joins: trained on those alone, 6E learns
+what a seam looks like and never what an intact hairline looks like.
+
+The vocabulary is declared locally rather than imported from 6E — `src/training`
+is not part of the observation pipeline and must not depend on a layer. A test
+asserts it stays a subset of 6E's runtime `BOUNDARY_TYPES` and `FINDING_TYPES`,
+so drift fails loudly instead of silently. As with `unknown_synthetic_signal`,
+the annotatable vocabulary drops `unknown_boundary` and
+`unknown_boundary_signal`: a model may report that it cannot place a join, a
+person filing ground truth may not.
+
 ### Basis is the gate, mirroring `training_permission`
 
 Every region records a `basis`:

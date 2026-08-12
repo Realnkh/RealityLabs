@@ -1,0 +1,4 @@
+# The estimators are implemented in estimators.py, so this is the whole
+# environment: no torch, no scikit-learn, no ONNX toolchain.
+numpy>=2,<3
+Pillow>=10,<13

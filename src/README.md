@@ -4,6 +4,12 @@ This directory maps the logical validation layers in
 [`LAYERED_VALIDATION_MODEL.md`](../LAYERED_VALIDATION_MODEL.md) to independently
 testable code modules.
 
+The end-user deployment target is a Chrome Manifest V3 extension; Electron is the
+development and desktop-reference harness. The deployment boundary is specified
+in [`CHROME_EXTENSION_TARGET.md`](../CHROME_EXTENSION_TARGET.md). Code under
+`src/` is the shared evidence core and must not import Electron, Chrome extension
+APIs, DOM globals, or a particular inference runtime.
+
 ```text
 src/
 ├── contracts/       Shared, versioned data contracts

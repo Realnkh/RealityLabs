@@ -1,10 +1,20 @@
 # Reality Lens
 
-Reality Lens is a Windows-first, always-on-top screen validation companion. It
-is an early Cluely-style interface for the layered content-validation
-architecture in this repository.
+Reality Lens is a content-validation companion whose end-user deployment target
+is a Google Chrome extension. The current Windows-first Electron application is
+the development, labeling, pipeline-observation, and desktop-reference harness
+for the layered content-validation architecture in this repository.
+
+The extension target, runtime boundary, model packaging rules, compression
+pipeline, performance budgets, and first vertical slice are specified in
+[`CHROME_EXTENSION_TARGET.md`](CHROME_EXTENSION_TARGET.md). Electron and Chrome
+are adapters around one evidence core; they must not develop different evidence
+semantics.
 
 ## Current MVP
+
+The implemented MVP is the Electron harness. The Chrome extension shell has not
+yet been built.
 
 - Frameless, draggable, always-on-top overlay
 - Expanded panel and collapsed floating orb
@@ -71,8 +81,10 @@ The model produces scoped findings rather than a real/fake verdict:
 Every result must bind to the current frame fingerprint. Layer 2 attaches the
 authoritative observation ID, Layer 6A validates both bindings, and Layer 10
 combines the resulting evidence with other providers. Raw pixels are intended
-to remain inside a local renderer worker; only sanitized findings, metrics, and
-model metadata enter the validation pipeline.
+to remain inside a local measurement worker — the Chrome offscreen worker in the
+product target or trusted Electron renderer worker in the development harness.
+Only sanitized findings, metrics, and model metadata enter the validation
+pipeline.
 
 The provider contract and evidence routing are implemented. Connecting and
 evaluating a trained lighting model remains future work.
@@ -140,7 +152,7 @@ and tests are implemented. OCR, reverse search, fact-check, archive,
 time/location, and primary-record adapters remain future work. See
 [`PROVIDER_INTEGRATION.md`](src/layers/layer-07-context-corroboration/PROVIDER_INTEGRATION.md).
 
-## Run locally
+## Run the Electron harness locally
 
 Requirements:
 
@@ -182,10 +194,15 @@ npm.cmd test
   the main process.
 - Raw frames are not written to disk or retained by the validation pipeline.
 - The window asks Windows to exclude the overlay itself from screen capture.
+- In the Chrome target, the offscreen document and its workers replace the
+  trusted renderer as the raw-pixel boundary; the service worker and side panel
+  receive only sanitized findings and aggregate measurements.
 
 ## Project map
 
 - [`desktop/`](desktop/) — Electron overlay and local capture interface
+- [`CHROME_EXTENSION_TARGET.md`](CHROME_EXTENSION_TARGET.md) — canonical Chrome
+  deployment, local-inference, model-compression, and migration requirements
 - [`src/contracts/`](src/contracts/) — versioned evidence contracts
 - [`src/layers/`](src/layers/) — one module per numbered validation layer
 - [`src/orchestration/`](src/orchestration/) — validation-session coordinator
@@ -225,10 +242,17 @@ collected yet, so the gate's thresholds remain provisional.
 
 The intended order is:
 
-1. OCR and DOM-aware browser adapter
-2. C2PA provenance validation
-3. URL, publisher, and source-identity checks
-4. Connect contextual corroboration and reverse-matching adapters to Layer 7
-5. Connect and evaluate the Layer 6A lighting model, Layer 6B local facial
-   detector/temporal landmark tracker, and Layer 6C synthetic-media detector
-6. Meeting and enterprise policy integrations
+1. Build the Manifest V3 shell: explicit `tabCapture` consent, service-worker
+   coordination, offscreen frame analysis, dedicated inference worker, and side
+   panel.
+2. Extract a browser-neutral evidence core with thin Electron and Chrome
+   adapters; keep raw pixels inside each platform's trusted local boundary.
+3. Connect Layer 6E as the first end-to-end provider. Its small JSON runtime
+   proves the extension architecture without an ONNX dependency.
+4. Connect 6D and calibrate its evaluability envelope on varied authentic data.
+5. Add the model artifact manifest and compression release gate, then package
+   statically quantized 6A and 6C candidates only after browser parity,
+   specificity, abstention, latency, and memory evaluation.
+6. Add OCR/DOM inspection, C2PA provenance, URL/source identity, and Layer 7
+   corroboration adapters.
+7. Add meeting and enterprise policy integrations.

@@ -34,6 +34,8 @@
     regionEmpty: document.querySelector('#regionEmpty'),
     regionEditor: document.querySelector('#regionEditor'),
     regionTypes: document.querySelector('#regionTypes'),
+    regionBoundaryKinds: document.querySelector('#regionBoundaryKinds'),
+    regionBoundarySignals: document.querySelector('#regionBoundarySignals'),
     regionExplanation: document.querySelector('#regionExplanation'),
     regionDeleteButton: document.querySelector('#regionDeleteButton'),
     regionList: document.querySelector('#regionList'),
@@ -58,6 +60,8 @@
     dimensions: {},
     shownAt: {},
     manipulationTypes: [],
+    boundaryKinds: [],
+    boundarySignals: [],
     blind: true,
     deckStart: 0,
     cards: new Map(),
@@ -367,6 +371,10 @@
       bounds,
       explanation: '',
       annotatedAt: Date.now(),
+      // Unset, never a default kind. A drawn box is not a claim about a seam
+      // until the annotator says it is; region-store drops a guessed one anyway.
+      boundaryKind: null,
+      boundarySignals: [],
     };
     state.regions[sampleId] = [...regionsFor(sampleId), region];
     state.selectedRegionId = region.regionId;
@@ -458,6 +466,47 @@
     }
   }
 
+  // The join axis. Kind is single-select and re-clicking clears it, because
+  // "no join here" is a real answer and the only safe default. Signals are
+  // multi-select — one seam can show a halo and a noise break at once.
+  function renderBoundaryButtons() {
+    clear(elements.regionBoundaryKinds);
+    for (const kind of state.boundaryKinds) {
+      const button = el('button', 'region-button', humanize(kind));
+      button.type = 'button';
+      button.dataset.boundaryKind = kind;
+      button.addEventListener('click', () => {
+        const region = selectedRegion();
+        if (!region) return;
+        const next = region.boundaryKind === kind ? null : kind;
+        updateSelectedRegion({
+          boundaryKind: next,
+          // Signals describe a join. Without one they describe nothing.
+          boundarySignals: next ? region.boundarySignals : [],
+        });
+      });
+      elements.regionBoundaryKinds.append(button);
+    }
+
+    clear(elements.regionBoundarySignals);
+    for (const signal of state.boundarySignals) {
+      const button = el('button', 'region-button', humanize(signal));
+      button.type = 'button';
+      button.dataset.boundarySignal = signal;
+      button.addEventListener('click', () => {
+        const region = selectedRegion();
+        if (!region || !region.boundaryKind) return;
+        const current = region.boundarySignals || [];
+        updateSelectedRegion({
+          boundarySignals: current.includes(signal)
+            ? current.filter((entry) => entry !== signal)
+            : [...current, signal],
+        });
+      });
+      elements.regionBoundarySignals.append(button);
+    }
+  }
+
   function renderRegionPanel() {
     const region = selectedRegion();
     elements.regionEditor.classList.toggle('hidden', !region);
@@ -482,6 +531,24 @@
       elements.regionTypes.classList.toggle(
         'disabled',
         region.label === 'authentic'
+      );
+      for (const button of elements.regionBoundaryKinds.children) {
+        button.classList.toggle(
+          'chosen',
+          button.dataset.boundaryKind === region.boundaryKind
+        );
+      }
+      for (const button of elements.regionBoundarySignals.children) {
+        button.classList.toggle(
+          'chosen',
+          (region.boundarySignals || []).includes(button.dataset.boundarySignal)
+        );
+      }
+      // Signals need a join to attach to, and an authentic join has none by
+      // definition — the same rule region-store enforces on export.
+      elements.regionBoundarySignals.classList.toggle(
+        'disabled',
+        !region.boundaryKind || region.label === 'authentic'
       );
       for (const button of elements.regionEditor.querySelectorAll(
         '[data-region-basis]'
@@ -870,6 +937,10 @@
         // Dropping back to authentic clears the type; going the other way
         // restores the sticky draft rather than inventing one.
         manipulationType: label === 'authentic' ? 'none' : state.draftType,
+        // The join itself survives the switch — an authentic hairline is still
+        // a hairline, and it is the continuity example 6E needs. Only the
+        // discontinuity signals go.
+        ...(label === 'authentic' ? { boundarySignals: [] } : {}),
       });
     });
   }
@@ -969,6 +1040,8 @@
 
   whenReady((bootstrap) => {
     state.manipulationTypes = bootstrap.manipulationTypes || [];
+    state.boundaryKinds = bootstrap.boundaryKinds || [];
+    state.boundarySignals = bootstrap.boundarySignals || [];
     state.draftType = state.manipulationTypes.includes(state.draftType)
       ? state.draftType
       : state.manipulationTypes[0] || 'generative_edit';

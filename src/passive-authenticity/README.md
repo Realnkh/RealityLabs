@@ -161,6 +161,22 @@ Corroborating only. **Never counts toward the two columns required to flag.**
 | `account_signals` | Account age, posting velocity, history coherence, sibling-content fingerprints | 0s | platform metadata | **~exists: Layer 5** |
 | `cross_account_spread` | Same clip across many unrelated accounts simultaneously. The only layer with a compounding asset behind it | 0s | index | **~exists: Layer 7** |
 
+## Chrome deployment
+
+This subsystem remains separate from the numbered pipeline, but it shares the
+Chrome capture infrastructure described in
+[`CHROME_EXTENSION_TARGET.md`](../../CHROME_EXTENSION_TARGET.md). The offscreen
+document produces a decoded `Clip`; the service worker and side panel receive
+only trust vectors, evidence summaries, timing, and declared limitations — never
+frames, audio buffers, landmarks, or embeddings.
+
+Its video decoder, audio access, landmark provider, and benchmark harness belong
+in the offscreen document and dedicated workers. A single cached landmark
+frontend must feed all dependent layers; packaging one copy per layer wastes the
+extension budget and falsely suggests model independence. `runsClientSide` must
+eventually drive an explicit placement decision, and any client model follows the
+same artifact hash, browser benchmark, and compressed-model validation gate.
+
 ## The glue that is missing, and why it blocks everything
 
 None of these are layers. None need models. All of them block real layers, and

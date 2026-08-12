@@ -28,7 +28,13 @@ The system should work across:
 - AI-generated or AI-edited media
 - Content visible inside applications that the platform does not directly control
 
-The product may be delivered as a browser extension, desktop companion, mobile share-sheet, API, and high-assurance capture SDK. A screen-aware companion can observe user-approved on-screen regions concurrently, analyze the visible content, and surface verification results without requiring every website or application to integrate the system.
+The primary first-party end-user target is a Google Chrome extension using
+Manifest V3. The Electron desktop companion is the development, labeling,
+pipeline-observation, and desktop-reference harness, and may later remain as a
+native companion for content a browser cannot observe. Mobile share sheets, an
+API, and a high-assurance capture SDK remain later delivery surfaces. All
+surfaces share one evidence architecture; platform adapters do not redefine
+provider results or fusion.
 
 The system is not merely a "deepfake detector." It is an **evidence collection, validation, and decision-support layer**.
 
@@ -634,7 +640,9 @@ It must never be reusable for different content or a different action.
 
 ## 6.1 Product concept
 
-A browser extension or desktop companion can provide a persistent but user-controlled verification layer over content the user sees.
+A Chrome extension provides the primary persistent but user-controlled
+verification layer over browser content. A desktop companion extends approved
+capture to applications the browser cannot observe.
 
 It should have three modes:
 
@@ -683,6 +691,10 @@ That is more useful and defensible than:
 ### On device
 
 - Screen-region selection and consent indicator
+- Manifest V3 service worker for consent, permissions, lifecycle, and routing;
+  never for raw-frame processing or long-running inference
+- Offscreen document and dedicated workers for tab-stream sampling, feature
+  extraction, and local inference
 - OCR and content segmentation
 - Password/secret and sensitive-field exclusion
 - Lightweight inference
@@ -690,6 +702,8 @@ That is more useful and defensible than:
 - Cache of recent verdicts
 - Policy enforcement
 - Secure local audit controls
+- Packaged model/runtime artifacts with hashes, calibration identity, and no
+  remotely hosted executable code
 
 ### Verification service
 
@@ -726,13 +740,27 @@ That is more useful and defensible than:
 
 ## 6.5 Practical platform constraint
 
-A browser extension can understand browser tabs well through the DOM, URLs, and browser APIs, but it generally cannot see arbitrary desktop applications without a separate native companion and operating-system screen-capture permission. A full product will likely need:
+A browser extension can understand browser tabs well through the DOM, URLs, and
+browser APIs, but it generally cannot see arbitrary desktop applications without
+a separate native companion and operating-system screen-capture permission. The
+Chrome extension therefore owns the web product while Electron remains the
+reference/native harness. The product topology is:
 
-- Browser extension for web context and user interface
-- Native desktop service for approved application/window capture
+- Manifest V3 Chrome extension for web context, user interface, and explicitly
+  approved tab capture
+- Offscreen extension document and worker for the raw-pixel and inference
+  boundary; the service worker receives sanitized messages only
+- Native desktop service for approved application/window capture outside Chrome
 - Optional meeting integrations for participant and media metadata
 - Cloud verification API
 - Capture SDK for publishers and trusted devices
+
+Neural models must be designed for browser delivery. Model compression is a
+validated model change, not a packaging trick: optimize and quantize a candidate,
+evaluate it on the held-out corpus, recalibrate thresholds from the compressed
+outputs, verify WASM/WebGPU parity, benchmark target hardware, then bind its hash
+and calibration version into results. A compressed artifact may never inherit
+the FP32 model's thresholds without this process.
 
 ---
 
@@ -897,6 +925,9 @@ The full architecture is too broad for a credible first release. Start with a us
 
 Support:
 
+- Manifest V3 Chrome extension with an explicit user gesture before tab capture
+- Service-worker coordination, offscreen media analysis, dedicated inference
+  worker, and side-panel evidence UI
 - Images, short videos, article text, links, and PDFs in the browser
 - Explicit click or region selection
 - Content binding and evidence record
@@ -904,6 +935,9 @@ Support:
 - Source/domain analysis
 - Reverse matching and contextual checks
 - A small number of well-evaluated forensic models
+- Layer 6E as the first local vertical slice, followed by 6D and compressed 6A/6C
+- Hashed model manifests, compressed-artifact recalibration, WASM/WebGPU parity,
+  and browser latency/memory/package-size release gates
 - Claim-based evidence panel
 - Local sensitive-data exclusion
 
@@ -975,6 +1009,10 @@ Evaluation must be performed per claim, modality, and operating condition.
 - Warning fatigue and override rate
 - Percentage of analysis completed on device
 - Raw-content retention volume
+- Chrome extension cold-start time, installed payload, peak inference memory,
+  and scheduled inference p50/p95
+- Result parity between Electron and Chrome adapters and between enabled WASM and
+  WebGPU execution providers
 
 ### Operational quality
 

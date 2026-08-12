@@ -1,0 +1,39 @@
+{
+  "_comment": [
+    "One entry per title. `attested` is the rights gate: it confirms training",
+    "permission only when `license` and `terms_snapshot` are both present, and",
+    "it defaults to false. Public domain is a claim about the work's copyright,",
+    "not a record that you checked it — the third entry shows what an unchecked",
+    "source looks like, and its rows will not pass validate_manifest.py.",
+    "",
+    "`person_id` is optional and usually blank. Fill it only where one title is",
+    "genuinely one identifiable subject; guessing it is worse than leaving it,",
+    "for the same reason boundary_kind defaults to null in the region store."
+  ],
+  "sources": [
+    {
+      "path": "./films/night-of-the-living-dead-1968.mkv",
+      "title": "Night of the Living Dead (1968)",
+      "source_id": "archive-org-night-living-dead",
+      "license": "public-domain-us-no-notice",
+      "terms_snapshot": "./terms/night-of-the-living-dead.txt",
+      "attested": true
+    },
+    {
+      "path": "./films/his-girl-friday-1940.mp4",
+      "title": "His Girl Friday (1940)",
+      "source_id": "archive-org-his-girl-friday",
+      "license": "public-domain-us-not-renewed",
+      "terms_snapshot": "./terms/his-girl-friday.txt",
+      "attested": true
+    },
+    {
+      "path": "./films/unchecked-television-broadcast.mp4",
+      "title": "Unchecked Broadcast",
+      "source_id": "unspecified-collection",
+      "license": "",
+      "terms_snapshot": "",
+      "attested": false
+    }
+  ]
+}

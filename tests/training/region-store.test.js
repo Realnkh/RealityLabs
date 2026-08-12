@@ -2,19 +2,31 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
+  BOUNDARY_COLUMNS,
+  BOUNDARY_KINDS,
+  BOUNDARY_SIGNALS,
   DETECTION_CLASSES,
   REGION_BASIS,
   REGION_LABELS,
+  boundaryExportWarnings,
+  boundaryRows,
+  isBoundaryTrainable,
   isTrainable,
   normalizeRegion,
   normalizeRegionList,
   regionExportWarnings,
+  summarizeBoundaries,
   summarizeRegions,
+  toBoundaryCsv,
   toRegionCsv,
   toYoloLabelFiles,
   toYoloLine,
   yoloDataYaml,
 } = require('../../src/training/region-store');
+const {
+  BOUNDARY_TYPES,
+  FINDING_TYPES,
+} = require('../../src/layers/layer-06-manipulation-analysis/layer-06e-composite-boundary-consistency/model-result');
 
 function region(overrides = {}) {
   return normalizeRegion({
@@ -202,6 +214,153 @@ test('export warnings name what the corpus cannot yet support', () => {
   ]);
   assert.match(oneType.join(' '), /does not generalize/i);
   assert.match(oneType.join(' '), /No authentic regions/i);
+});
+
+// --- the boundary axis -----------------------------------------------------
+
+function join(overrides = {}) {
+  return region({
+    boundaryKind: 'hairline',
+    boundarySignals: ['blend_seam'],
+    ...overrides,
+  });
+}
+
+// The training vocabulary is declared locally so `src/training` never imports a
+// layer. That copy is only safe if drift fails loudly, which is what this is.
+test('the boundary vocabulary stays a subset of 6E runtime vocabulary', () => {
+  for (const kind of BOUNDARY_KINDS) {
+    assert.ok(BOUNDARY_TYPES.includes(kind), `${kind} is not a 6E boundary type`);
+  }
+  for (const signal of BOUNDARY_SIGNALS) {
+    assert.ok(FINDING_TYPES.includes(signal), `${signal} is not a 6E finding type`);
+  }
+
+  // A model may report that it cannot place the join; a person may not.
+  assert.equal(BOUNDARY_KINDS.includes('unknown_boundary'), false);
+  assert.equal(BOUNDARY_SIGNALS.includes('unknown_boundary_signal'), false);
+});
+
+test('an unplaced join is null, never a fallback kind', () => {
+  assert.equal(region().boundaryKind, null);
+  assert.equal(region({ boundaryKind: 'forehead' }).boundaryKind, null);
+  assert.equal(region({ boundaryKind: 'unknown_boundary' }).boundaryKind, null);
+  assert.equal(join().boundaryKind, 'hairline');
+});
+
+test('signals are dropped without a join and deduplicated with one', () => {
+  assert.deepEqual(region({ boundarySignals: ['blend_seam'] }).boundarySignals, []);
+  assert.deepEqual(
+    join({ boundarySignals: ['matte_halo', 'matte_halo', 'nonsense'] })
+      .boundarySignals,
+    ['matte_halo']
+  );
+});
+
+// The mirror of "an authentic region carries no manipulation type".
+test('an authentic join carries no discontinuity signal', () => {
+  const authentic = join({ label: 'authentic', boundarySignals: ['blend_seam'] });
+
+  assert.equal(authentic.boundaryKind, 'hairline');
+  assert.deepEqual(authentic.boundarySignals, []);
+});
+
+test('a boundary needs known basis and a placed join to export', () => {
+  assert.equal(isBoundaryTrainable(join()), true);
+  assert.equal(isBoundaryTrainable(join({ basis: 'inferred' })), false);
+  assert.equal(isBoundaryTrainable(region({ basis: 'known' })), false);
+});
+
+// The point of the split: one drawn box, two disjoint label spaces.
+test('a join location never becomes a detection class', () => {
+  for (const kind of BOUNDARY_KINDS) {
+    assert.equal(DETECTION_CLASSES.includes(kind), false);
+  }
+
+  const annotated = join({ manipulationType: 'face_swap' });
+  const [classId] = toYoloLine(annotated).split(' ');
+  assert.equal(Number(classId), DETECTION_CLASSES.indexOf('face_swap'));
+});
+
+// 6E learns continuity, not manipulation, so both classes are exported.
+test('authentic joins are exported as continuous, not discarded', () => {
+  const rows = boundaryRows([
+    join({ regionId: 'r1' }),
+    join({ regionId: 'r2', label: 'authentic' }),
+    join({ regionId: 'r3', basis: 'inferred' }),
+    region({ regionId: 'r4' }),
+  ]);
+
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].continuity, 'discontinuous');
+  assert.equal(rows[0].boundary_signals, 'blend_seam');
+  assert.equal(rows[1].continuity, 'continuous');
+  assert.equal(rows[1].boundary_signals, '');
+});
+
+test('the boundary csv is its own artifact with its own columns', () => {
+  const csv = toBoundaryCsv([
+    join({ boundarySignals: ['blend_seam', 'matte_halo'] }),
+  ]);
+  const lines = csv.trim().split('\n');
+
+  assert.equal(lines[0], BOUNDARY_COLUMNS.join(','));
+  assert.equal(BOUNDARY_COLUMNS.includes('manipulation_type'), false);
+  assert.match(lines[1], /blend_seam;matte_halo/);
+});
+
+test('the region csv carries both axes for what the exports drop', () => {
+  const csv = toRegionCsv([join({ basis: 'inferred' })]);
+
+  assert.match(csv.split('\n')[0], /boundary_kind,boundary_signals$/);
+  assert.match(csv, /hairline/);
+});
+
+test('the boundary summary counts kinds and signals separately', () => {
+  const summary = summarizeBoundaries([
+    join({ regionId: 'r1' }),
+    join({ regionId: 'r2', boundaryKind: 'jawline', boundarySignals: ['matte_halo'] }),
+    join({ regionId: 'r3', label: 'authentic' }),
+    join({ regionId: 'r4', basis: 'inferred' }),
+    region({ regionId: 'r5' }),
+  ]);
+
+  assert.equal(summary.annotated, 4);
+  assert.equal(summary.trainable, 3);
+  assert.equal(summary.discontinuous, 2);
+  assert.equal(summary.continuous, 1);
+  assert.deepEqual(summary.byKind, { hairline: 2, jawline: 1 });
+  assert.deepEqual(summary.bySignal, { blend_seam: 1, matte_halo: 1 });
+});
+
+test('boundary warnings name what 6E cannot yet learn', () => {
+  assert.match(
+    boundaryExportWarnings([region()]).join(' '),
+    /supplies nothing to 6E/i
+  );
+
+  assert.match(
+    boundaryExportWarnings([join({ basis: 'inferred' })]).join(' '),
+    /inferred rather than known/i
+  );
+
+  // The failure that would look fine in validation and generalize to nothing.
+  const seamsOnly = boundaryExportWarnings([
+    join({ regionId: 'r1' }),
+    join({ regionId: 'r2' }),
+  ]).join(' ');
+  assert.match(seamsOnly, /continuity test/i);
+  assert.match(seamsOnly, /does not generalize/i);
+
+  assert.match(
+    boundaryExportWarnings([join({ label: 'authentic' })]).join(' '),
+    /no positive examples/i
+  );
+
+  assert.match(
+    boundaryExportWarnings([join({ boundarySignals: [] })]).join(' '),
+    /without naming what shows/i
+  );
 });
 
 test('a malformed list yields no regions rather than throwing', () => {

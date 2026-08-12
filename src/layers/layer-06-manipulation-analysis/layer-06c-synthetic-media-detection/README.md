@@ -25,9 +25,10 @@ Layer 1 observation or POI
 -> Layer 10 evidence fusion
 ```
 
-Raw pixels and patch tensors stay inside the local renderer worker. The worker
-may return only bounded findings, aggregate probabilities, sufficiency and
-distribution-shift metrics, and model metadata.
+Raw pixels and patch tensors stay inside the Chrome offscreen inference worker or
+trusted Electron renderer worker. The worker may return only bounded findings,
+aggregate probabilities, sufficiency and distribution-shift metrics, and model
+metadata.
 
 The tensor-to-contract boundary is defined in `runtime/postprocess.js`; its
 required quality metrics and future worker responsibilities are documented in

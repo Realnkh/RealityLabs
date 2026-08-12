@@ -81,3 +81,17 @@ The ONNX interface accepts a dynamic batch of normalized
 
 Embeddings must remain inside the local worker. Pass only aggregate quality
 metrics and `runtime/postprocess.js` output through the application boundary.
+
+## Browser release
+
+The Chrome extension is the deployment target; Electron is the development
+harness. The FP32 ONNX export above is therefore followed by the artifact release
+gate in [`CHROME_EXTENSION_TARGET.md`](../../../../../CHROME_EXTENSION_TARGET.md):
+graph optimization, a static INT8 candidate, held-out comparison, calibration
+from the compressed outputs, ONNX Runtime Web parity on WASM and WebGPU, Chrome
+latency/memory measurement, and a hashed model manifest.
+
+Compression creates a new model version. It may not reuse the FP32 thresholds or
+embedding reference. If INT8 cannot preserve the required specificity and
+distribution-shift behavior, use a measured alternative such as a distilled
+student rather than shipping a smaller but semantically different detector.

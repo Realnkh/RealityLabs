@@ -4,7 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-Windows-first project; use `npm.cmd` in this environment.
+The current development harness is Windows-first; use `npm.cmd` in this
+environment.
 
 ```powershell
 npm.cmd install
@@ -24,8 +25,11 @@ node --test tests/layers/synthetic-media-detection.test.js
 node --test --test-name-pattern="rejects stale" tests/layers/
 ```
 
-Node 22+. The JS side has no build step and no runtime dependencies beyond Electron —
-plain CommonJS (`require`/`module.exports`), so edited files run as-is.
+Node 22+. The current Electron side has no build step and no runtime dependencies
+beyond Electron — plain CommonJS (`require`/`module.exports`), so edited files run
+as-is. The planned Chrome adapter may introduce a build step scoped to
+`extension/`; it must not make `src/` depend on browser-extension or UI framework
+APIs.
 
 Python lives under `layer-06a-lighting-consistency/training/` and
 `layer-06c-synthetic-media-detection/training/` (model training, calibration,
@@ -34,14 +38,38 @@ ONNX export), plus the 6C pilot dataset tooling. None of it is wired into
 
 ## Architecture
 
-Reality Lens is an Electron screen-validation companion implementing the 12-layer
-evidence pipeline specified in [LAYERED_VALIDATION_MODEL.md](LAYERED_VALIDATION_MODEL.md).
-That document is the source of truth; code mirrors its numbering. Each layer has a
-README explaining its scope.
+Reality Lens is a content-validation companion implementing the 12-layer evidence
+pipeline specified in [LAYERED_VALIDATION_MODEL.md](LAYERED_VALIDATION_MODEL.md).
+The end-user deployment target is a Chrome Manifest V3 extension. The implemented
+Electron application is the development, labeling, monitoring, and desktop-reference
+harness. [CHROME_EXTENSION_TARGET.md](CHROME_EXTENSION_TARGET.md) is the source of
+truth for the deployment topology, browser privacy boundary, model packaging,
+compression, performance budgets, and migration order. Each layer has a README
+explaining its scope.
 
 The product deliberately does **not** output "real/fake". It produces per-claim
 assessments (`supported`/`disputed`/`suspicious`/`unresolved`/`not_applicable`) built
 from evidence records that each carry scope, confidence, and limitations.
+
+### Deployment target
+
+Chrome and Electron are adapters around one evidence core; they do not get
+different provider semantics. Keep `src/` browser-neutral. Platform code acquires
+observations, hosts local measurement, sanitizes results, and presents evidence.
+
+The Manifest V3 service worker coordinates consent and lifecycle only. The
+offscreen document consumes the user-approved tab stream, and its dedicated
+worker owns feature extraction and inference. Raw frames, tensors, crops,
+embeddings, and landmarks never enter extension messaging, the service worker,
+the side panel, storage, traces, or network requests.
+
+Layer 6E is the first Chrome vertical slice because its exported feature model is
+small JSON evaluated by plain JavaScript. 6A and 6C are MobileNetV3-Small ONNX
+models and require the compression release gate: optimize -> static INT8
+candidate -> held-out evaluation -> calibration from the compressed outputs ->
+WASM/WebGPU parity -> browser benchmark -> hashed, manifested package. Never
+reuse FP32 thresholds after quantization. The compressed artifact is a new model
+version.
 
 ### The council model
 
@@ -68,8 +96,9 @@ capability rather than seating a second member beside one that votes the same wa
 
 ### Request flow
 
-There are **two acquisition paths**, and they produce genuinely different
-evidence. Both converge on `src/orchestration/validation-session.js`.
+The implemented Electron harness has **two acquisition paths**, and they produce
+genuinely different evidence. Both converge on
+`src/orchestration/validation-session.js`.
 
 *Screen* — `desktop/renderer.js` samples a frame locally → IPC
 `analysis:evaluate-frame` → `desktop/main.js` sanitizes the payload. Binds a
@@ -94,6 +123,12 @@ fusion.
 Opening a file is **not** a capture. `inspect:open-file` never touches
 `captureConsentArmed` or `selectedSourceId` — the native dialog is its own consent
 step, and the absolute path never crosses back to the renderer.
+
+The Chrome path will converge on the same orchestrator: a user gesture authorizes
+`tabCapture`, an offscreen document samples the stream, and only a sanitized,
+fingerprint-bound request leaves its worker. A service-worker restart, revoked
+capture, stale result, unsupported runtime, or artifact mismatch must fail to no
+capture or `insufficient`, never to a negative result.
 
 ### Second window: the lab
 
@@ -168,16 +203,25 @@ rather than implying tamper-evidence it does not have.
 
 Layer 6 hosts independently evaluated subproviders — 6A lighting consistency,
 6B facial mapping, 6C synthetic media, 6D processing profile, 6E composite
-boundary — each returning its **own** evidence record. Layer 6 never averages or
-merges their confidences; claim-level fusion is Layer 10's job.
+boundary, 6F perioral coupling, 6G periocular coupling — each returning its
+**own** evidence record. Layer 6 never averages or merges their confidences;
+claim-level fusion is Layer 10's job. 6F and 6G both derive displacement from
+landmarks and are suppressed by the same filter signatures, so they are *not*
+two independent voices; read a result from both as one strong signal.
 
 6D is also the **evaluability envelope**: Layer 6 derives it from the processing
 profile and injects it into 6A and 6B, so those layers never import 6D. Heavy
 grading or smoothing makes their measurements unreadable, and the envelope makes
 them abstain rather than report a negative.
-All five currently return `insufficient` because no model is connected. A new
+All seven currently return `insufficient` because no model is connected. A new
 subprovider must be independent in mechanism, not just separate in code: two
 providers that fail together are one voice at Layer 10.
+
+The same rule governs *training data*. `src/training/region-store.js` records a
+region's join location (`boundary_kind`) on an axis separate from its
+manipulation type, and exports them to separate artifacts for separate models.
+Sharing a corpus across subproviders is free and desirable; sharing a model or a
+label space is not, because it collapses their independence at fusion.
 
 Each follows the same shape (see `layer-06c-synthetic-media-detection/index.js`):
 

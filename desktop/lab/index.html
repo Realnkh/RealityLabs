@@ -303,6 +303,19 @@
                 <label>What kind</label>
                 <div id="regionTypes" class="region-row wrap"></div>
 
+                <label>Where the join is <span class="faint">(optional)</span></label>
+                <div id="regionBoundaryKinds" class="region-row wrap"></div>
+                <p class="hint faint">
+                  Only for a region that sits on a seam between generated and
+                  original content. Leave it unset otherwise — a guessed join
+                  becomes ground truth Layer 6E trains on. Marking an
+                  <strong>authentic</strong> join is just as useful: it is the
+                  only way the model learns what an intact hairline looks like.
+                </p>
+
+                <label>What shows there</label>
+                <div id="regionBoundarySignals" class="region-row wrap"></div>
+
                 <label>How you know</label>
                 <div class="region-row" role="group" aria-label="Basis">
                   <button

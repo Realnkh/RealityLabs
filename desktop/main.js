@@ -38,9 +38,14 @@ const {
   toCsv,
 } = require('../src/training/label-store');
 const {
+  BOUNDARY_KINDS,
+  BOUNDARY_SIGNALS,
+  boundaryExportWarnings,
   normalizeRegionList,
   regionExportWarnings,
+  summarizeBoundaries,
   summarizeRegions,
+  toBoundaryCsv,
   toRegionCsv,
   toYoloLabelFiles,
   yoloDataYaml,
@@ -538,6 +543,8 @@ function registerLabIpcHandlers() {
       history: traceHistory,
       scenarios: PROBE_SCENARIOS,
       manipulationTypes: DATASET_MANIPULATION_TYPES,
+      boundaryKinds: BOUNDARY_KINDS,
+      boundarySignals: BOUNDARY_SIGNALS,
       defaultRights: DEFAULT_RIGHTS,
       corpus: corpusSummary,
       overlayMonitoring: Boolean(selectedSourceId),
@@ -726,13 +733,26 @@ function registerLabIpcHandlers() {
       'utf8'
     );
 
+    // 6E's supervision, from the same boxes but never through the same label
+    // space. Its own file so that a detector run and a boundary run cannot be
+    // pointed at each other's ground truth by accident.
+    const boundarySummary = summarizeBoundaries(regions);
+    if (boundarySummary.trainable > 0) {
+      await fs.writeFile(
+        path.join(directory, 'boundaries.csv'),
+        toBoundaryCsv(regions),
+        'utf8'
+      );
+    }
+
     return {
       written: true,
       directory,
       labelFiles: labelFiles.length,
       rows: regions.length,
-      warnings,
+      warnings: [...warnings, ...boundaryExportWarnings(regions)],
       summary: summarizeRegions(regions),
+      boundarySummary,
     };
   });
 

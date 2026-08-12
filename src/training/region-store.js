@@ -18,6 +18,13 @@
 //      default — the same gate `training_permission=unconfirmed` applies at the
 //      image level.
 
+//   3. A region carries two independent axes. `manipulationType` is *what was
+//      done*; `boundaryKind` is *where the join is*. They are recorded
+//      separately and exported separately, because the models that consume them
+//      are separate. Folding a join location into the detector's class list
+//      would make 6C and 6E one head, and two providers that fail together are
+//      one voice at Layer 10.
+
 const {
   DATASET_MANIPULATION_TYPES,
 } = require('./label-store');
@@ -25,6 +32,42 @@ const {
 const REGION_LABELS = Object.freeze({
   MANIPULATED: 'manipulated',
   AUTHENTIC: 'authentic',
+});
+
+// Where generated content is joined back onto an original. This mirrors 6E's
+// runtime `BOUNDARY_TYPES` minus `unknown_boundary` — by rule 1, a model may
+// report that it cannot place the join, a person filing ground truth may not.
+// The vocabulary is declared here rather than imported: `src/training` is not
+// part of the observation pipeline and must not depend on a layer. A test
+// asserts it stays a subset of 6E's, so drift fails loudly instead of silently.
+const BOUNDARY_KINDS = Object.freeze([
+  'face_perimeter',
+  'hairline',
+  'jawline',
+  'mouth_region',
+  'eye_region',
+  'subject_background',
+  'arbitrary_region',
+]);
+
+// What shows at the join. 6E's `FINDING_TYPES` minus `unknown_boundary_signal`,
+// on the same rule.
+const BOUNDARY_SIGNALS = Object.freeze([
+  'blend_seam',
+  'noise_discontinuity',
+  'frequency_discontinuity',
+  'quantization_discontinuity',
+  'matte_halo',
+  'boundary_instability',
+]);
+
+// What 6E learns to tell apart. This is deliberately not `REGION_LABELS`: the
+// detector asks "is this region manipulated", 6E asks "do both sides of this
+// join behave like one capture". An authentic hairline is not a negative
+// example of a face swap — it is a positive example of continuity.
+const BOUNDARY_CONTINUITY = Object.freeze({
+  CONTINUOUS: 'continuous',
+  DISCONTINUOUS: 'discontinuous',
 });
 
 // How the annotator knows. This is not a confidence score — it is the
@@ -54,6 +97,23 @@ const REGION_COLUMNS = Object.freeze([
   'height',
   'explanation',
   'annotated_at',
+  'boundary_kind',
+  'boundary_signals',
+]);
+
+// The 6E export. Separate file, separate columns, separate model — see rule 3.
+const BOUNDARY_COLUMNS = Object.freeze([
+  'sample_id',
+  'region_id',
+  'boundary_kind',
+  'continuity',
+  'boundary_signals',
+  'certainty',
+  'x',
+  'y',
+  'width',
+  'height',
+  'explanation',
 ]);
 
 function boundedText(value, maximumLength, fallback = '') {
@@ -104,6 +164,13 @@ function normalizeRegion(entry) {
     ? entry.label
     : REGION_LABELS.MANIPULATED;
 
+  // Null, never a fallback kind. Most regions are not join annotations, and
+  // guessing one would invent ground truth that 6E would then train on. This is
+  // the same reason an abstaining layer reports `anomaly: null` and never 0.
+  const boundaryKind = BOUNDARY_KINDS.includes(entry.boundaryKind)
+    ? entry.boundaryKind
+    : null;
+
   return {
     sampleId: entry.sampleId.slice(0, 128),
     regionId: entry.regionId.slice(0, 128),
@@ -116,6 +183,22 @@ function normalizeRegion(entry) {
           ? entry.manipulationType
           : 'generative_edit'
         : 'none',
+    boundaryKind,
+    // An authentic join shows no discontinuity by definition, so signals are
+    // dropped rather than carried — the same shape as `manipulationType: 'none'`
+    // above. An authentic hairline with a "blend seam" on it is a contradiction,
+    // and silently exporting one would teach 6E that seams are continuous.
+    boundarySignals:
+      boundaryKind && label === REGION_LABELS.MANIPULATED
+        ? [
+            ...new Set(
+              (Array.isArray(entry.boundarySignals)
+                ? entry.boundarySignals
+                : []
+              ).filter((signal) => BOUNDARY_SIGNALS.includes(signal))
+            ),
+          ]
+        : [],
     basis: Object.values(REGION_BASIS).includes(entry.basis)
       ? entry.basis
       : REGION_BASIS.INFERRED,
@@ -159,6 +242,10 @@ function regionRows(regions) {
     height: region.bounds.height,
     explanation: region.explanation,
     annotated_at: region.annotatedAt,
+    boundary_kind: region.boundaryKind || '',
+    // Semicolon-joined: the separator is a comma, and a multi-value cell that
+    // needs quoting is harder to read in a diff than one that does not.
+    boundary_signals: region.boundarySignals.join(';'),
   }));
 }
 
@@ -229,6 +316,140 @@ function yoloDataYaml({ root = '.', classNames = DETECTION_CLASSES } = {}) {
   ].join('\n');
 }
 
+// ---------------------------------------------------------------------------
+// The 6E boundary export.
+//
+// This is the "spread": one annotation pass produces detector supervision above
+// and boundary supervision here, from the same drawn box, without the two ever
+// sharing a label space. `boundaryKind` never becomes a YOLO class.
+// ---------------------------------------------------------------------------
+
+// A join reaches the boundary export only if it is known ground truth *and* the
+// annotator actually placed it. Both gates, not either.
+function isBoundaryTrainable(region) {
+  return isTrainable(region) && region.boundaryKind !== null;
+}
+
+function continuityOf(region) {
+  return region.label === REGION_LABELS.MANIPULATED
+    ? BOUNDARY_CONTINUITY.DISCONTINUOUS
+    : BOUNDARY_CONTINUITY.CONTINUOUS;
+}
+
+// Both classes are exported. 6E tests whether two sides of a join behave like
+// one capture, so an authentic hairline is not a discarded negative — it is the
+// only way the model learns what an uncut join looks like.
+function boundaryRows(regions) {
+  return regions.filter(isBoundaryTrainable).map((region) => ({
+    sample_id: region.sampleId,
+    region_id: region.regionId,
+    boundary_kind: region.boundaryKind,
+    continuity: continuityOf(region),
+    boundary_signals: region.boundarySignals.join(';'),
+    certainty: region.certainty,
+    x: region.bounds.x,
+    y: region.bounds.y,
+    width: region.bounds.width,
+    height: region.bounds.height,
+    explanation: region.explanation,
+  }));
+}
+
+function toBoundaryCsv(regions) {
+  const lines = [BOUNDARY_COLUMNS.join(',')];
+  for (const row of boundaryRows(regions)) {
+    lines.push(BOUNDARY_COLUMNS.map((column) => csvCell(row[column])).join(','));
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function summarizeBoundaries(regions) {
+  const summary = {
+    annotated: 0,
+    trainable: 0,
+    continuous: 0,
+    discontinuous: 0,
+    byKind: {},
+    bySignal: {},
+  };
+
+  for (const region of regions) {
+    if (!region.boundaryKind) continue;
+    summary.annotated++;
+    if (!isBoundaryTrainable(region)) continue;
+
+    summary.trainable++;
+    summary.byKind[region.boundaryKind] =
+      (summary.byKind[region.boundaryKind] || 0) + 1;
+
+    if (continuityOf(region) === BOUNDARY_CONTINUITY.CONTINUOUS) {
+      summary.continuous++;
+    } else {
+      summary.discontinuous++;
+    }
+
+    for (const signal of region.boundarySignals) {
+      summary.bySignal[signal] = (summary.bySignal[signal] || 0) + 1;
+    }
+  }
+
+  return summary;
+}
+
+function boundaryExportWarnings(regions) {
+  const warnings = [];
+  const summary = summarizeBoundaries(regions);
+
+  if (summary.annotated === 0) {
+    warnings.push(
+      'No region records a boundary kind, so this corpus supplies nothing to 6E. A box without a join location trains the detector only.'
+    );
+    return warnings;
+  }
+
+  if (summary.trainable === 0) {
+    warnings.push(
+      'Every annotated boundary is inferred rather than known, so none reaches the 6E export.'
+    );
+    return warnings;
+  }
+
+  if (summary.continuous === 0) {
+    warnings.push(
+      '6E is a continuity test, and no authentic joins were annotated. Trained on seams alone it learns what a seam looks like, never what an intact hairline looks like, and will fire on both.'
+    );
+  }
+
+  if (summary.discontinuous === 0) {
+    warnings.push(
+      'Every exported boundary is authentic. 6E has no positive examples of a join to learn from.'
+    );
+  }
+
+  const kindsUsed = Object.keys(summary.byKind);
+  if (kindsUsed.length === 1) {
+    warnings.push(
+      `Every exported boundary is "${kindsUsed[0]}". A hairline and a subject/background join fail in different ways, and one kind does not generalize to the others.`
+    );
+  }
+
+  // A "seam here" with no signal named leaves 6E's finding head nothing to fit,
+  // even though the continuity label is still usable.
+  const unexplained = regions.filter(
+    (region) =>
+      isBoundaryTrainable(region) &&
+      continuityOf(region) === BOUNDARY_CONTINUITY.DISCONTINUOUS &&
+      region.boundarySignals.length === 0
+  ).length;
+  if (unexplained > 0) {
+    warnings.push(
+      `${unexplained} exported ${unexplained === 1 ? 'boundary marks' : 'boundaries mark'} a join as discontinuous without naming what shows there. The continuity label is usable; the finding type is not.`
+    );
+  }
+
+  return warnings;
+}
+
 function summarizeRegions(regions) {
   const summary = {
     total: regions.length,
@@ -297,17 +518,26 @@ function regionExportWarnings(regions) {
 }
 
 module.exports = {
+  BOUNDARY_COLUMNS,
+  BOUNDARY_CONTINUITY,
+  BOUNDARY_KINDS,
+  BOUNDARY_SIGNALS,
   CERTAINTIES,
   DETECTION_CLASSES,
   REGION_BASIS,
   REGION_COLUMNS,
   REGION_LABELS,
+  boundaryExportWarnings,
+  boundaryRows,
+  isBoundaryTrainable,
   isTrainable,
   normalizeRegion,
   normalizeRegionList,
   regionExportWarnings,
   regionRows,
+  summarizeBoundaries,
   summarizeRegions,
+  toBoundaryCsv,
   toRegionCsv,
   toYoloLabelFiles,
   toYoloLine,

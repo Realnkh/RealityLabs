@@ -26,3 +26,19 @@ fixtures/**/*.mov
 fixtures/**/*.webm
 fixtures/**/*.mkv
 fixtures/**/*.avi
+
+# Real-media intake. Source footage and extracted frames show real, identifiable
+# people; neither is ever committed or redistributed, whatever the licence on the
+# work says — a public-domain film is not a release from the people in it.
+# `corpus/` is the conventional --out for datasets/real-capture/extract.py.
+# Committed instead: the intake code, sources.jsonl, report.json, and the
+# terms/ snapshots that record where each licence was read from.
+corpus/
+datasets/real-capture/films/
+datasets/**/images/
+*.mp4
+*.mov
+*.mkv
+*.m4v
+*.avi
+*.webm
