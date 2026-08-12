@@ -366,7 +366,7 @@ function registerIpcHandlers() {
         { name: 'Media and documents', extensions: [...INSPECTABLE_EXTENSIONS] },
         { name: 'All files', extensions: ['*'] },
       ],
-      message: 'Reality Lens reads this file once and retains nothing.',
+      message: 'Transpaency reads this file once and retains nothing.',
     });
     if (canceled || filePaths.length === 0) return { inspected: false };
 
@@ -606,7 +606,7 @@ function registerLabIpcHandlers() {
     const { canceled, filePaths } = await dialog.showOpenDialog(labWindow, {
       title: 'Choose a folder of media to label',
       properties: ['openDirectory'],
-      message: 'Reality Lens reads image files from this folder only.',
+      message: 'Transpaency reads image files from this folder only.',
     });
     if (canceled || filePaths.length === 0) return { opened: false };
 
@@ -910,7 +910,7 @@ function createOverlayWindow() {
     maximizable: false,
     fullscreenable: false,
     show: false,
-    title: 'Reality Lens',
+    title: 'Transpaency',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -955,7 +955,7 @@ function openLabWindow() {
     height: LAB_SIZE.height,
     minWidth: 900,
     minHeight: 620,
-    title: 'Reality Lens Lab',
+    title: 'Transpaency Lab',
     backgroundColor: '#0b1620',
     show: false,
     autoHideMenuBar: true,

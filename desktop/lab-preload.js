@@ -11,7 +11,7 @@ function onTrace(listener) {
 }
 
 contextBridge.exposeInMainWorld(
-  'realityLensLab',
+  'transpaencyLab',
   Object.freeze({
     ready: () => ipcRenderer.invoke('lab:ready'),
     onTrace,

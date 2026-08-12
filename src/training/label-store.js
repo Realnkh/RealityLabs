@@ -314,7 +314,7 @@ function exportWarnings({ rows, rights }) {
 function createSession({ corpusRoot, seed, createdAt = Date.now() }) {
   return {
     version: 1,
-    kind: 'reality-lens-label-session',
+    kind: 'transpaency-label-session',
     corpusRoot,
     seed,
     createdAt,
@@ -326,7 +326,7 @@ function createSession({ corpusRoot, seed, createdAt = Date.now() }) {
 
 function normalizeSession(value) {
   if (!value || typeof value !== 'object') return null;
-  if (value.kind !== 'reality-lens-label-session') return null;
+  if (value.kind !== 'transpaency-label-session') return null;
 
   const labels = {};
   for (const entry of Object.values(value.labels || {})) {
@@ -336,9 +336,9 @@ function normalizeSession(value) {
 
   return {
     version: 1,
-    kind: 'reality-lens-label-session',
+    kind: 'transpaency-label-session',
     corpusRoot: typeof value.corpusRoot === 'string' ? value.corpusRoot : '',
-    seed: typeof value.seed === 'string' ? value.seed : 'reality-lens',
+    seed: typeof value.seed === 'string' ? value.seed : 'transpaency',
     createdAt: Number(value.createdAt) || Date.now(),
     updatedAt: Number(value.updatedAt) || Date.now(),
     rights: normalizeRights(value.rights),

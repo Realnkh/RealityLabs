@@ -38,7 +38,7 @@ ONNX export), plus the 6C pilot dataset tooling. None of it is wired into
 
 ## Architecture
 
-Reality Lens is a content-validation companion implementing the 12-layer evidence
+Transpaency is a content-validation companion implementing the 12-layer evidence
 pipeline specified in [LAYERED_VALIDATION_MODEL.md](LAYERED_VALIDATION_MODEL.md).
 The end-user deployment target is a Chrome Manifest V3 extension. The implemented
 Electron application is the development, labeling, monitoring, and desktop-reference

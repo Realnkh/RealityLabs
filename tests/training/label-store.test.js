@@ -240,6 +240,7 @@ test('an empty label set reports only that nothing is exportable', () => {
 
 test('a session round-trips through JSON and drops invalid labels', () => {
   const session = createSession({ corpusRoot: 'C:/corpus', seed: 'seed-1' });
+  assert.equal(session.kind, 'transpaency-label-session');
   session.labels['sample-1'] = label();
   session.labels.broken = { sampleId: 'broken', label: 'nope' };
 

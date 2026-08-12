@@ -1,6 +1,6 @@
-# Reality Lens
+# Transpaency
 
-Reality Lens is a content-validation companion whose end-user deployment target
+Transpaency is a content-validation companion whose end-user deployment target
 is a Google Chrome extension. The current Windows-first Electron application is
 the development, labeling, pipeline-observation, and desktop-reference harness
 for the layered content-validation architecture in this repository.
@@ -166,7 +166,7 @@ npm.cmd install
 npm.cmd start
 ```
 
-On Windows, you can also double-click `start-reality-lens.cmd` from the project
+On Windows, you can also double-click `start-transpaency.cmd` from the project
 folder. The launcher automatically changes to the correct directory.
 
 Then:

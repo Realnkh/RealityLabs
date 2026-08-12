@@ -106,7 +106,7 @@
     testedScope = 'Current Layer 1 point of interest',
     contentType = 'still_image',
     model = {
-      name: 'reality-lens-synthetic-media',
+      name: 'transpaency-synthetic-media',
       version: 'unversioned',
       trainingDatasetVersion: 'unreported',
       calibrationVersion: 'uncalibrated',

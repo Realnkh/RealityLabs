@@ -9,9 +9,8 @@ Checks:
 - Timestamps, credential status, and revocation
 - Trust-list policy
 - Ingredients, edit actions, and recovered durable credentials
-- Transparency receipts where applicable
+- Public transparency receipts where applicable
 
 Outputs separate evidence for manifest validity, signature validity, signer
 identity, asset binding, and declared history. Valid provenance is not proof of
 factual truth.
-

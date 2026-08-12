@@ -715,7 +715,7 @@
         el(
           'span',
           null,
-          'Reality Lens reads png, jpg, webp, gif, bmp, and avif files, up to eight folders deep.'
+          'Transpaency reads png, jpg, webp, gif, bmp, and avif files, up to eight folders deep.'
         )
       );
       elements.feed.append(empty);
@@ -880,10 +880,10 @@
   elements.saveSessionButton.addEventListener('click', async () => {
     try {
       const result = await bridge.saveSession({
-        kind: 'reality-lens-label-session',
+        kind: 'transpaency-label-session',
         version: 1,
         corpusRoot: state.corpus?.root || '',
-        seed: state.corpus?.seed || 'reality-lens',
+        seed: state.corpus?.seed || 'transpaency',
         createdAt: Date.now(),
         updatedAt: Date.now(),
         rights: currentRights(),

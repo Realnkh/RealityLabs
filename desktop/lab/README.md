@@ -1,4 +1,4 @@
-# Reality Lens Lab
+# Transpaency Lab
 
 A second window holding two tools. Open it from the chart icon in the overlay
 titlebar, or launch with `npm.cmd start -- --open-lab`.

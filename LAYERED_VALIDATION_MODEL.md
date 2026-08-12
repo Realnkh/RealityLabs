@@ -289,7 +289,7 @@ Checks:
 - Signer trust policy
 - Ingredient and edit history
 - Publisher, platform, or enterprise attestations
-- Transparency-log or registry receipts where used
+- Public transparency log or registry receipts where used
 
 Produces separate conclusions:
 
@@ -978,7 +978,7 @@ Add:
 - Publisher and creator tools
 - Public verification API
 - Trust and revocation services
-- Transparency receipts
+- Public transparency receipts
 - Third-party evidence providers
 - Mobile and cross-application support
 

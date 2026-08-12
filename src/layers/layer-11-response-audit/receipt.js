@@ -5,7 +5,7 @@ const {
   timingSafeEqual,
 } = require('node:crypto');
 
-const RECEIPT_FORMAT = 'reality-lens-receipt/1';
+const RECEIPT_FORMAT = 'transpaency-receipt/1';
 const DEFAULT_TTL_MS = 10_000;
 
 // Deterministic serialization. Two receipts binding the same facts must digest

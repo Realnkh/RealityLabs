@@ -39,7 +39,7 @@ DATA_ROOT = PILOT_ROOT / "data"
 CACHE_ROOT = REPOSITORY_ROOT / ".model-cache" / "layer-06c-pilot"
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = (
-    "RealityLabs-6C-Pilot/0.1 "
+    "Transpaency-6C-Pilot/0.1 "
     "(local synthetic-media detector dataset preparation)"
 )
 MANIFEST_FIELDS = [

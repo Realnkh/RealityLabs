@@ -100,6 +100,10 @@ test('building a corpus drops non-media entries and keeps ordering stable', () =
   );
 });
 
+test('the default corpus seed follows the Transpaency identity', () => {
+  assert.equal(buildCorpus(entries('a/one.png')).seed, 'transpaency');
+});
+
 test('every corpus item starts as its own capture group', () => {
   const corpus = buildCorpus(entries('a/one.png'));
   const [item] = corpus.items;

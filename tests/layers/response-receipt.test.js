@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 
 const layer11 = require('../../src/layers/layer-11-response-audit');
 const {
+  RECEIPT_FORMAT,
   canonicalize,
   issueReceipt,
   verifyReceipt,
@@ -53,6 +54,8 @@ function receipt(overrides = {}) {
 test('binds every field the architecture requires', () => {
   const issued = receipt();
 
+  assert.equal(RECEIPT_FORMAT, 'transpaency-receipt/1');
+  assert.equal(issued.format, RECEIPT_FORMAT);
   assert.equal(issued.observationId, 'observation-receipt-1');
   assert.equal(issued.contentDigest, CONTENT_DIGEST);
   assert.equal(issued.policyVersion, 'policy-1');

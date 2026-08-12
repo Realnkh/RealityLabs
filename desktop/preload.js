@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld(
-  'realityLens',
+  'transpaency',
   Object.freeze({
     listCaptureSources: () => ipcRenderer.invoke('capture:list-sources'),
     selectCaptureSource: (sourceId) =>
