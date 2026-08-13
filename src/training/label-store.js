@@ -33,6 +33,26 @@ const DATASET_MANIPULATION_TYPES = Object.freeze([
   'synthetic_background',
 ]);
 
+// What the source's terms actually permit, read off a terms snapshot. This is a
+// second axis beside `trainingPermission`, which records only whether a human
+// has attested. Both block training when they are not satisfied, but they are
+// different facts and must not collapse: "nobody has read the licence" is
+// answerable by reading it, "the licence withholds training" is answerable only
+// by relicensing.
+//
+// `evaluation_only` earns its place because good public corpora are routinely
+// released under exactly that condition, and section 7 of
+// DATASET_SPECIFICATION.md wants a separately reviewed release set. Filing such
+// a corpus as unreviewed throws away a usable release set; filing it as
+// permitted breaches the terms. Neither is recoverable once the corpus is on
+// disk and the reason is only in someone's memory.
+const PERMITTED_USE = Object.freeze({
+  UNREVIEWED: 'unreviewed',
+  TRAINING_AND_EVALUATION: 'training_and_evaluation',
+  EVALUATION_ONLY: 'evaluation_only',
+  PROHIBITED: 'prohibited',
+});
+
 const MANIFEST_COLUMNS = Object.freeze([
   'media_path',
   'sample_id',
@@ -55,6 +75,7 @@ const MANIFEST_COLUMNS = Object.freeze([
   'height',
   'license',
   'terms_snapshot',
+  'permitted_use',
   'training_permission',
   'provenance_signal_state',
   'transformation_history',
@@ -69,6 +90,7 @@ const DEFAULT_RIGHTS = Object.freeze({
   sourceId: 'unspecified-collection',
   license: 'unspecified',
   termsSnapshot: '',
+  permittedUse: PERMITTED_USE.UNREVIEWED,
   trainingPermission: 'unconfirmed',
   generatorProvider: 'unknown',
   generatorFamily: 'unknown',
@@ -127,10 +149,24 @@ function normalizeLabelEntry(entry) {
 
 function normalizeRights(rights = {}) {
   const merged = { ...DEFAULT_RIGHTS, ...rights };
+  const permittedUse = Object.values(PERMITTED_USE).includes(merged.permittedUse)
+    ? merged.permittedUse
+    : PERMITTED_USE.UNREVIEWED;
+
   return {
     ...merged,
+    permittedUse,
+    // Attestation cannot outrank the licence. A person may decline to confirm
+    // rights the terms do grant, so `confirmed` still requires an explicit
+    // attestation; a person may not confirm rights the terms withhold, so
+    // anything short of training_and_evaluation collapses to unconfirmed right
+    // here. Catching it only in validate_manifest.py would be too late — by then
+    // the corpus is assembled and the manifest reads as attested.
     trainingPermission:
-      merged.trainingPermission === 'confirmed' ? 'confirmed' : 'unconfirmed',
+      merged.trainingPermission === 'confirmed' &&
+      permittedUse === PERMITTED_USE.TRAINING_AND_EVALUATION
+        ? 'confirmed'
+        : 'unconfirmed',
   };
 }
 
@@ -234,6 +270,7 @@ function manifestRows({ items = [], labels = {}, rights = {} }) {
         height: entry.height || '',
         license: resolved.license,
         terms_snapshot: resolved.termsSnapshot,
+        permitted_use: resolved.permittedUse,
         training_permission: resolved.trainingPermission,
         provenance_signal_state: resolved.provenanceSignalState,
         transformation_history: 'original',
@@ -264,6 +301,19 @@ function exportWarnings({ rows, rights }) {
   if (rows.length === 0) {
     warnings.push('No exportable rows: nothing has been labeled yet.');
     return warnings;
+  }
+
+  // Named before the attestation warning, because when the terms are the
+  // blocker "attest the rights" is the wrong instruction — there is nothing to
+  // attest to.
+  if (resolved.permittedUse === PERMITTED_USE.EVALUATION_ONLY) {
+    warnings.push(
+      'permitted_use is evaluation_only: these rows may back a release evaluation set, but no attestation puts them into training.'
+    );
+  } else if (resolved.permittedUse === PERMITTED_USE.PROHIBITED) {
+    warnings.push(
+      'permitted_use is prohibited: the recorded terms do not cover this project, so these rows should not be exported at all.'
+    );
   }
 
   if (resolved.trainingPermission !== 'confirmed') {
@@ -351,6 +401,7 @@ module.exports = {
   DEFAULT_RIGHTS,
   HUMAN_LABELS,
   MANIFEST_COLUMNS,
+  PERMITTED_USE,
   RUNTIME_MANIPULATION_TYPES,
   createSession,
   exportWarnings,

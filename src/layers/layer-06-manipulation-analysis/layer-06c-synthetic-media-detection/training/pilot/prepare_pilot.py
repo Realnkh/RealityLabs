@@ -64,6 +64,8 @@ MANIFEST_FIELDS = [
     "height",
     "license",
     "terms_snapshot",
+    "permitted_use",
+    "permitted_use",
     "training_permission",
     "provenance_signal_state",
     "transformation_history",
@@ -277,6 +279,8 @@ def build_authentic_record(page, split, config, rights):
         "height": height,
         "license": license_name,
         "terms_snapshot": "rights-sources.json#wikimedia-commons",
+        "permitted_use": "training_and_evaluation",
+        "permitted_use": "training_and_evaluation",
         "training_permission": "confirmed",
         "provenance_signal_state": "metadata_present",
         "transformation_history": (
@@ -525,6 +529,8 @@ def acquire_open_images(config, per_split):
             "height": height,
             "license": "CC BY 2.0",
             "terms_snapshot": "rights-sources.json#open-images",
+            "permitted_use": "training_and_evaluation",
+            "permitted_use": "training_and_evaluation",
             "training_permission": "confirmed",
             "provenance_signal_state": "metadata_stripped",
             "transformation_history": "open_images_distribution_copy",
@@ -769,6 +775,8 @@ def acquire_synthetic(config, selected_split, count_override):
                 "terms_snapshot": (
                     f"rights-sources.json#{model['family']}"
                 ),
+                "permitted_use": "training_and_evaluation",
+                "permitted_use": "training_and_evaluation",
                 "training_permission": "confirmed",
                 "provenance_signal_state": "none",
                 "transformation_history": "original",

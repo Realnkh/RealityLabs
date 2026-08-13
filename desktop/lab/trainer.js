@@ -46,6 +46,7 @@
       sourceId: document.querySelector('#rightsSourceId'),
       license: document.querySelector('#rightsLicense'),
       termsSnapshot: document.querySelector('#rightsTerms'),
+      permittedUse: document.querySelector('#rightsPermittedUse'),
       generatorFamily: document.querySelector('#rightsFamily'),
       generatorProvider: document.querySelector('#rightsProvider'),
       generatorModelVersion: document.querySelector('#rightsVersion'),
@@ -787,6 +788,7 @@
         elements.rights.sourceId.value.trim() || 'unspecified-collection',
       license: elements.rights.license.value.trim() || 'unspecified',
       termsSnapshot: elements.rights.termsSnapshot.value.trim(),
+      permittedUse: elements.rights.permittedUse.value,
       generatorFamily: elements.rights.generatorFamily.value.trim() || 'unknown',
       generatorProvider:
         elements.rights.generatorProvider.value.trim() || 'unknown',
@@ -803,6 +805,7 @@
     elements.rights.sourceId.value = rights.sourceId || '';
     elements.rights.license.value = rights.license || '';
     elements.rights.termsSnapshot.value = rights.termsSnapshot || '';
+    elements.rights.permittedUse.value = rights.permittedUse || 'unreviewed';
     elements.rights.generatorFamily.value = rights.generatorFamily || '';
     elements.rights.generatorProvider.value = rights.generatorProvider || '';
     elements.rights.generatorModelVersion.value =

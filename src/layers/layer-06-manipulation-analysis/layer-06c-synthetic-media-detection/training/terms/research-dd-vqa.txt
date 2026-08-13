@@ -1,0 +1,80 @@
+source_id: research-dd-vqa
+title: Research-DD-VQA (Reality Defender)
+details_page: https://github.com/Reality-Defender/Research-DD-VQA
+paper: Common Sense Reasoning for Deep Fake Detection (ECCV 2024)
+retrieved_utc: 2026-08-13T00:42:59Z
+license_basis_asserted: none-found
+permitted_use: prohibited
+acquired: no
+
+-- terms as read on the date above --
+No LICENSE file exists at the repository root. The GitHub licence endpoint
+(/repos/Reality-Defender/Research-DD-VQA/license) returns 404, i.e. GitHub
+detects no licence. The repository is archived.
+
+Root contents: DQ_FF++/, README.md, overview.gif, overview.png. The dataset
+directory holds JSON annotation files only — total.json (5.7 MB),
+total_fake.json, total_real.json, plus split/, test_set/, train_set/. No
+images ship with it.
+
+-- DETERMINATION --
+permitted_use=prohibited, on two independent grounds.
+
+1. No licence means all rights reserved by default. Public visibility on
+   GitHub is not a grant. DATASET_SPECIFICATION.md section 3 already says
+   public availability does not itself confer ML training rights.
+2. The annotations are over FaceForensics++ frames, and the images must be
+   obtained from FF++ separately under its own non-commercial terms. See
+   faceforensics-plus-plus.txt.
+
+Either ground alone is sufficient. Nothing from this repository has been
+downloaded.
+
+-- PATENTS (checked separately from copyright) --
+The method is patented. Verified as read on the date above:
+
+  US 12,288,379 B1  "Common sense reasoning for deepfake detection"
+                    Reality Defender, Inc.
+                    Inventors: Bharaj, Zhang, Colman, Shahriyari
+                    Filed 2024-06-21, granted 2025-04-29
+  US 12,475,686     Same title, same family
+  WO 2025/106830    International application, same title
+
+Independent claim text was not retrievable from a public mirror, so the scope
+below is inferred from the published abstracts and has not been read against
+the claims themselves.
+
+What the abstracts describe is a detection *system*: image encoder plus text
+encoder plus a language model that emits a fake/real classification together
+with the visual features and attributes supporting it. Building that is a
+patent question. Requiring our own annotators to name a region and write a
+reason, for our own corpus, sits well away from a claim drawn to a detection
+model — but claim construction is exactly where that call gets made, and it is
+counsel's call, not an engineering one.
+
+-- WHAT WAS TAKEN INSTEAD --
+Nothing copyable, and nothing patent-adjacent.
+
+Copyright does not reach ideas, procedures, or systems, so reading the paper
+and reimplementing an annotation practice is not a copyright problem. The
+patents are a separate question and are the binding one here.
+
+The design conclusion went the other way in any case. DD-VQA is a corpus of
+human intuition about which facial component looks wrong. `region-store.js`
+already declines to train on that: `basis: inferred` regions are excluded from
+export precisely because "training a detector on inferred regions teaches it
+human intuition rather than generation artifacts". 6F and 6G are not appearance
+judgements either — they measure physical coupling, e.g. whether a raised mouth
+corner brought the cheek displacement that musculature makes unavoidable. An
+appearance-based component classifier would also be landmark-derived and
+suppressed by the same filters as 6F and 6G, so at Layer 10 it would be a third
+voice in an existing independence group rather than a new one.
+
+One thing was taken, and it is small: the region export now warns when an
+exported manipulated region carries no explanation, mirroring the warning the
+boundary export already had. That is an audit-trail improvement. No text, JSON,
+taxonomy, question template, or code from the repository or paper was copied,
+and nothing trains on annotator prose.
+
+Not confirmed by counsel. permitted_use stays as recorded above until a human
+checks this snapshot.

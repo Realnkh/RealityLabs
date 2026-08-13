@@ -216,6 +216,41 @@ test('export warnings name what the corpus cannot yet support', () => {
   assert.match(oneType.join(' '), /No authentic regions/i);
 });
 
+// The detector-side counterpart of the unexplained-boundary warning. An
+// explanation is how a reviewer audits a `known` claim after the fact, so its
+// absence is reported rather than tolerated.
+test('an exported region with no reason is reported, not silently exported', () => {
+  const warnings = regionExportWarnings([
+    region({ regionId: 'r1', explanation: '' }),
+    region({ regionId: 'r2', explanation: '   ' }),
+    region({ regionId: 'r3' }),
+  ]);
+
+  assert.match(warnings.join(' '), /2 exported regions record a manipulation/);
+  assert.match(warnings.join(' '), /cannot be reviewed/i);
+});
+
+// An inferred region never reaches the export, so it cannot be the thing an
+// export warning complains about; the inferred warning already covers it.
+test('an unexplained region that never exports raises no reason warning', () => {
+  const warnings = regionExportWarnings([
+    region({ regionId: 'r1', basis: 'inferred', explanation: '' }),
+  ]);
+
+  assert.ok(!warnings.some((warning) => /cannot be reviewed/i.test(warning)));
+});
+
+// Authentic regions are hard negatives, not claims that something was done, so
+// there is nothing for an annotator to explain.
+test('an unexplained authentic region raises no reason warning', () => {
+  const warnings = regionExportWarnings([
+    region({ regionId: 'r1' }),
+    region({ regionId: 'r2', label: 'authentic', explanation: '' }),
+  ]);
+
+  assert.ok(!warnings.some((warning) => /cannot be reviewed/i.test(warning)));
+});
+
 // --- the boundary axis -----------------------------------------------------
 
 function join(overrides = {}) {
