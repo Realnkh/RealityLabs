@@ -14,6 +14,9 @@ const {
   buildManifest,
   listImageFiles,
 } = require('../../datasets/lighting-people/manifest');
+const {
+  parseArgs: parseBuildManifestArgs,
+} = require('../../datasets/lighting-people/build-manifest');
 
 function writeTree(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lighting-people-'));
@@ -236,11 +239,15 @@ test('buildManifest records provenance, hashes, and skipped files', () => {
       datasetId: 'test-corpus',
       license: 'research-use-agreement',
       sourceUrl: 'https://example.invalid/dataset',
+      termsSnapshot: 'terms/test-v1.txt',
+      trainingPermission: 'confirmed',
     },
   });
 
   assert.equal(manifest.manifestVersion, 1);
   assert.equal(manifest.source.license, 'research-use-agreement');
+  assert.equal(manifest.source.termsSnapshot, 'terms/test-v1.txt');
+  assert.equal(manifest.source.trainingPermission, 'confirmed');
   assert.equal(manifest.counts.images, 2);
   assert.equal(manifest.counts.subjects, 1);
   assert.equal(manifest.counts.multiConditionSubjects, 1);
@@ -258,4 +265,27 @@ test('buildManifest can skip hashing', () => {
   });
 
   assert.equal(manifest.images[0].sha256, null);
+});
+
+test('manifest CLI records training permission only after explicit attestation', () => {
+  const unattested = parseBuildManifestArgs([
+    '--root',
+    'images',
+    '--license',
+    'research-use',
+    '--terms-snapshot',
+    'terms/v1.txt',
+  ]);
+  const attested = parseBuildManifestArgs([
+    '--root',
+    'images',
+    '--license',
+    'research-use',
+    '--terms-snapshot',
+    'terms/v1.txt',
+    '--confirm-training-permission',
+  ]);
+
+  assert.equal(unattested['confirm-training-permission'], undefined);
+  assert.equal(attested['confirm-training-permission'], true);
 });

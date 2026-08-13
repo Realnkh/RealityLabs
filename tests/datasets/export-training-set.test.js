@@ -13,6 +13,7 @@ const {
   darkFractionInside,
   csvEscape,
   parseArgs,
+  trainingRights,
 } = require('../../datasets/lighting-people/export-training-set');
 
 test('PNG encoder emits a well-formed 8-bit greyscale file', () => {
@@ -170,4 +171,24 @@ test('export CLI parses its flags', () => {
   assert.equal(flags['per-group'], '3');
   assert.equal(flags['max-azimuth'], '30');
   assert.equal(parseArgs(['--help']).help, true);
+});
+
+test('training rights remain unconfirmed until explicitly attested upstream', () => {
+  assert.deepEqual(trainingRights({ license: 'research-use' }), {
+    license: 'research-use',
+    terms_snapshot: '',
+    training_permission: 'unconfirmed',
+  });
+  assert.deepEqual(
+    trainingRights({
+      license: 'research-use',
+      termsSnapshot: 'terms/research-use-v1.txt',
+      trainingPermission: 'confirmed',
+    }),
+    {
+      license: 'research-use',
+      terms_snapshot: 'terms/research-use-v1.txt',
+      training_permission: 'confirmed',
+    }
+  );
 });

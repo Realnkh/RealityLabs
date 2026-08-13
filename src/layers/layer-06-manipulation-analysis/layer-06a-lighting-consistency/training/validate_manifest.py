@@ -14,6 +14,8 @@ REQUIRED_COLUMNS = {
     "scene_id",
     "source_id",
     "license",
+    "terms_snapshot",
+    "training_permission",
 }
 VALID_SPLITS = {"train", "validation", "test"}
 
@@ -60,9 +62,18 @@ def main():
         person_splits[row.get("person_id", "")].add(split)
         scene_splits[row.get("scene_id", "")].add(split)
 
-        if not row.get("source_id") or not row.get("license"):
+        if (
+            not row.get("source_id")
+            or not row.get("license")
+            or not row.get("terms_snapshot")
+        ):
             errors.append(
-                f"Row {row_number}: source_id and license are required."
+                f"Row {row_number}: source_id, license, and terms_snapshot "
+                "are required."
+            )
+        if row.get("training_permission") != "confirmed":
+            errors.append(
+                f"Row {row_number}: training_permission must be 'confirmed'."
             )
 
         image_path = resolve_path(manifest, row.get("image_path", ""))

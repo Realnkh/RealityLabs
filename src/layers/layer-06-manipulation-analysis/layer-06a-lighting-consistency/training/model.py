@@ -38,7 +38,9 @@ class LightingConsistencyNet(nn.Module):
 
 
 def load_checkpoint(path, device="cpu"):
-    checkpoint = torch.load(path, map_location=device, weights_only=False)
+    checkpoint = torch.load(path, map_location=device, weights_only=True)
+    if not isinstance(checkpoint, dict) or "model" not in checkpoint:
+        raise ValueError("Layer 6A checkpoint is missing its model state.")
     model = LightingConsistencyNet(pretrained=False)
     model.load_state_dict(checkpoint["model"])
     return model, checkpoint

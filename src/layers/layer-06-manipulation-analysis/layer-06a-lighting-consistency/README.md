@@ -91,3 +91,10 @@ Start with [`MODEL_DEVELOPMENT.md`](MODEL_DEVELOPMENT.md). The framework learns
 from authentic images while generating global-consistent, local-inconsistent,
 and insufficient views automatically. A separately reviewed real-world test set
 is still required before the output can drive user warnings.
+
+The training directory includes a complete, reproducible development gate:
+rights-checked manifests, deterministic validation/test transformations,
+dataset-bound checkpoints, calibrated runtime evaluation, verified and
+manifested ONNX export, static UINT8 quantization, per-artifact recalibration,
+and FP32/INT8 comparison. Run `training/smoke_pipeline.py` to exercise that chain
+on procedural data; its artifacts are deliberately non-releaseable.

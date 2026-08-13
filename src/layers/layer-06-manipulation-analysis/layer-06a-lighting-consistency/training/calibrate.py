@@ -6,17 +6,13 @@ only when the global score clears its threshold *and* the mask localizes a
 region. This selects all three thresholds against that order, on the validation
 split, and never on test.
 
-Threshold decisions are monotone in the logit, so a temperature does not change
-which samples clear a cut -- it changes what the reported confidence means.
-`runtime/postprocess.js` currently applies a plain sigmoid with no temperature,
-so the emitted `thresholds` are expressed in that same uncalibrated space and
-drop straight into it. The fitted temperatures are emitted separately, under
-`confidenceCalibration`, for the reported confidence to become meaningful once
-the runtime divides by them.
+Threshold decisions are monotone in the logit, but their numeric probability
+values change under temperature scaling. The emitted thresholds are therefore
+selected after calibration, and `runtime/postprocess.js` applies the exact same
+temperatures before comparing its probabilities to those cuts.
 """
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -24,9 +20,8 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-from config import TrainingConfig
 from dataset import LightingConsistencyDataset, stack_training_branches
-from model import load_checkpoint
+from inference import create_inference_source, file_sha256
 
 
 MASK_THRESHOLD_GRID = [round(0.05 * step, 2) for step in range(1, 20)]
@@ -40,7 +35,9 @@ def parse_args():
         )
     )
     parser.add_argument("--manifest", required=True)
-    parser.add_argument("--checkpoint", required=True)
+    model = parser.add_mutually_exclusive_group(required=True)
+    model.add_argument("--checkpoint")
+    model.add_argument("--onnx-model")
     parser.add_argument("--output", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--split", default="validation")
@@ -66,15 +63,15 @@ def parse_args():
         default=0.004,
         help="Matches the runtime default; used to report the unlocalized rate.",
     )
+    parser.add_argument(
+        "--allow-degenerate-smoke",
+        action="store_true",
+        help=(
+            "Allow error-rate caps of 1.0 solely to exercise the pipeline on "
+            "the procedural smoke corpus. The artifact remains unvalidated."
+        ),
+    )
     return parser.parse_args()
-
-
-def file_sha256(path):
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def fit_temperature(logits, targets):
@@ -186,10 +183,17 @@ def select_sufficiency_threshold(probabilities, sufficient, maximum_admit_rate):
 
 def main():
     args = parse_args()
-    if not 0 <= args.max_false_positive_rate < 1:
-        raise ValueError("--max-false-positive-rate must be in [0, 1).")
-    if not 0 <= args.max_insufficient_admit_rate < 1:
-        raise ValueError("--max-insufficient-admit-rate must be in [0, 1).")
+    maximum_cap = 1 if args.allow_degenerate_smoke else 1 - 1e-12
+    if not 0 <= args.max_false_positive_rate <= maximum_cap:
+        raise ValueError(
+            "--max-false-positive-rate must be in [0, 1); 1.0 is allowed "
+            "only with --allow-degenerate-smoke."
+        )
+    if not 0 <= args.max_insufficient_admit_rate <= maximum_cap:
+        raise ValueError(
+            "--max-insufficient-admit-rate must be in [0, 1); 1.0 is allowed "
+            "only with --allow-degenerate-smoke."
+        )
     if args.split == "test":
         raise ValueError(
             "Refusing to calibrate on the test split. Calibrating on test "
@@ -197,25 +201,32 @@ def main():
         )
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model, checkpoint = load_checkpoint(args.checkpoint, device)
+    inference = create_inference_source(
+        checkpoint=args.checkpoint,
+        onnx_model=args.onnx_model,
+        device=device,
+    )
 
-    expected_manifest_hash = checkpoint.get("dataset", {}).get("manifestSha256")
+    expected_manifest_hash = inference.dataset.get("manifestSha256")
     actual_manifest_hash = file_sha256(args.manifest)
     if expected_manifest_hash and expected_manifest_hash != actual_manifest_hash:
         raise ValueError(
             "The calibration manifest does not match the checkpoint manifest."
         )
 
-    model = model.to(device).eval()
-    config = TrainingConfig.from_dict(checkpoint.get("config", {}))
     dataset = LightingConsistencyDataset(
-        args.manifest, args.split, config.input_size
+        args.manifest,
+        args.split,
+        inference.input_size,
+        training=False,
     )
     loader = DataLoader(
         dataset,
-        batch_size=config.batch_size,
+        batch_size=getattr(inference, "config", None).batch_size
+        if getattr(inference, "config", None)
+        else 8,
         shuffle=False,
-        num_workers=config.num_workers,
+        num_workers=0,
     )
 
     anomaly_logits = []
@@ -228,8 +239,8 @@ def main():
 
     with torch.inference_mode():
         for batch in loader:
-            samples = stack_training_branches(batch, device)
-            anomaly, sufficiency, mask = model(samples["image"])
+            samples = stack_training_branches(batch, torch.device("cpu"))
+            anomaly, sufficiency, mask = inference.run(samples["image"])
             anomaly_logits.append(anomaly.squeeze(1).cpu())
             sufficiency_logits.append(sufficiency.squeeze(1).cpu())
             anomaly_targets.append(samples["anomaly_target"].squeeze(1).cpu())
@@ -271,17 +282,20 @@ def main():
         )
 
     anomaly_temperature = fit_temperature(
-        anomaly_logits.unsqueeze(1).to(device),
-        anomaly_targets.unsqueeze(1).to(device),
+        anomaly_logits[sufficient].unsqueeze(1).to(device),
+        anomaly_targets[sufficient].unsqueeze(1).to(device),
     )
     sufficiency_temperature = fit_temperature(
         sufficiency_logits.unsqueeze(1).to(device),
         sufficiency_targets.unsqueeze(1).to(device),
     )
 
-    # Thresholds are selected in the uncalibrated space the runtime uses.
-    anomaly_probabilities = anomaly_logits.sigmoid()
-    sufficiency_probabilities = sufficiency_logits.sigmoid()
+    # The runtime consumes this same temperature scaling, so thresholds are
+    # selected in calibrated probability space rather than against raw sigmoid.
+    anomaly_probabilities = (anomaly_logits / anomaly_temperature).sigmoid()
+    sufficiency_probabilities = (
+        sufficiency_logits / sufficiency_temperature
+    ).sigmoid()
     anomaly_threshold = select_positive_threshold(
         anomaly_probabilities,
         positives,
@@ -299,17 +313,13 @@ def main():
     mask_threshold = MASK_THRESHOLD_GRID[best_mask_index]
 
     predicted_anomaly = anomaly_probabilities >= anomaly_threshold
+    admitted = sufficiency_probabilities >= sufficiency_threshold
     localized = mask_area[:, best_mask_index] >= args.minimum_finding_area
-    flagged = predicted_anomaly & sufficient
+    flagged = predicted_anomaly & admitted
     unlocalized = flagged & ~localized
     unlocalized_rate = (
         float(unlocalized.sum() / flagged.sum()) if bool(flagged.any()) else 0.0
     )
-
-    calibrated_anomaly = (anomaly_logits / anomaly_temperature).sigmoid()
-    calibrated_sufficiency = (
-        sufficiency_logits / sufficiency_temperature
-    ).sigmoid()
 
     calibration = {
         "version": args.version,
@@ -323,21 +333,24 @@ def main():
         "confidenceCalibration": {
             "anomalyTemperature": anomaly_temperature,
             "sufficiencyTemperature": sufficiency_temperature,
-            "applied": False,
+            "applied": True,
             "note": (
-                "runtime/postprocess.js applies a plain sigmoid. Thresholds "
-                "above are in that uncalibrated space and are correct as they "
-                "stand. Until the runtime divides the logits by these "
-                "temperatures, the reported confidence is uncalibrated even "
-                "though the decision is unaffected."
+                "runtime/postprocess.js divides the anomaly and sufficiency "
+                "logits by these temperatures before applying sigmoid. The "
+                "thresholds above are selected in that calibrated space."
             ),
         },
+        "thresholdsValidated": False,
+        "smokeOnly": args.allow_degenerate_smoke,
         "validation": {
             "anomalyFalsePositiveRate": float(
                 predicted_anomaly[negatives].float().mean()
             ),
             "anomalyTruePositiveRate": float(
                 predicted_anomaly[positives].float().mean()
+            ),
+            "runtimeFalsePositiveRateUpperBound": float(
+                flagged[negatives].float().mean()
             ),
             "maximumRequestedFalsePositiveRate": args.max_false_positive_rate,
             "sufficientViewRetention": float(
@@ -363,26 +376,32 @@ def main():
                 "insufficient."
             ),
             "expectedCalibrationErrorBefore": expected_calibration_error(
-                anomaly_probabilities, anomaly_targets
+                anomaly_logits[sufficient].sigmoid(),
+                anomaly_targets[sufficient],
             ),
             "expectedCalibrationErrorAfter": expected_calibration_error(
-                calibrated_anomaly, anomaly_targets
+                anomaly_probabilities[sufficient],
+                anomaly_targets[sufficient],
             ),
             "sufficiencyExpectedCalibrationErrorBefore": (
                 expected_calibration_error(
-                    sufficiency_probabilities, sufficiency_targets
+                    sufficiency_logits.sigmoid(), sufficiency_targets
                 )
             ),
             "sufficiencyExpectedCalibrationErrorAfter": (
                 expected_calibration_error(
-                    calibrated_sufficiency, sufficiency_targets
+                    sufficiency_probabilities, sufficiency_targets
                 )
             ),
             "sampleCount": int(anomaly_targets.numel()),
         },
-        "checkpointSha256": file_sha256(args.checkpoint),
+        "modelSha256": inference.sha256,
+        "modelKind": inference.kind,
+        "checkpointSha256": (
+            inference.sha256 if inference.kind == "pytorch_checkpoint" else None
+        ),
         "manifestSha256": actual_manifest_hash,
-        "dataset": checkpoint.get("dataset", {}),
+        "dataset": inference.dataset,
         "warning": (
             "This calibration is a development artifact. Production policy "
             "requires a separately reviewed release evaluation."

@@ -1,4 +1,6 @@
 import csv
+import hashlib
+import random
 from pathlib import Path
 
 import torch
@@ -10,6 +12,7 @@ from augmentations import globally_relight, locally_relight, make_insufficient_v
 
 
 BRANCH_NAMES = ("original", "global", "local", "insufficient")
+TRANSFORMATION_VERSION = "lighting-self-supervision-v2"
 IMAGENET_MEAN = torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
 IMAGENET_STD = torch.tensor([0.229, 0.224, 0.225]).view(3, 1, 1)
 
@@ -55,9 +58,19 @@ def _branch(image, anomaly_target, sufficiency_target, mask):
 
 
 class LightingConsistencyDataset(Dataset):
-    def __init__(self, manifest, split, input_size=384):
+    def __init__(
+        self,
+        manifest,
+        split,
+        input_size=384,
+        training=None,
+        seed=1337,
+    ):
         self.manifest = Path(manifest).resolve()
         self.input_size = input_size
+        self.split = split
+        self.training = split == "train" if training is None else training
+        self.seed = seed
         with self.manifest.open("r", encoding="utf-8-sig", newline="") as handle:
             rows = list(csv.DictReader(handle))
 
@@ -73,13 +86,54 @@ class LightingConsistencyDataset(Dataset):
             "scene_id",
             "source_id",
             "license",
+            "terms_snapshot",
+            "training_permission",
         }
         missing = required.difference(rows[0])
         if missing:
             raise ValueError(f"Manifest is missing columns: {sorted(missing)}")
+        unconfirmed = [
+            index + 2
+            for index, row in enumerate(rows)
+            if row.get("training_permission") != "confirmed"
+        ]
+        if unconfirmed:
+            raise ValueError(
+                "Manifest contains rows without confirmed training permission: "
+                f"{unconfirmed[:10]}"
+            )
+        missing_rights = [
+            index + 2
+            for index, row in enumerate(rows)
+            if not row.get("source_id")
+            or not row.get("license")
+            or not row.get("terms_snapshot")
+        ]
+        if missing_rights:
+            raise ValueError(
+                "Manifest contains rows without complete rights metadata: "
+                f"{missing_rights[:10]}"
+            )
 
     def __len__(self):
         return len(self.rows)
+
+    def _rng(self, index):
+        if self.training:
+            return None
+        row = self.rows[index]
+        identity = "\0".join(
+            (
+                str(self.seed),
+                self.split,
+                row["image_path"],
+                row["person_id"],
+                row["scene_id"],
+                TRANSFORMATION_VERSION,
+            )
+        )
+        digest = hashlib.sha256(identity.encode("utf-8")).digest()
+        return random.Random(int.from_bytes(digest[:8], "big"))
 
     def __getitem__(self, index):
         row = self.rows[index]
@@ -95,10 +149,15 @@ class LightingConsistencyDataset(Dataset):
         image_tensor = pil_to_tensor(image).float() / 255
         mask_tensor = (pil_to_tensor(mask).float() / 255).clamp(0, 1)
         zero_mask = torch.zeros_like(mask_tensor)
+        rng = self._rng(index)
 
-        global_image = globally_relight(image_tensor)
-        local_image, changed_mask = locally_relight(image_tensor, mask_tensor)
-        insufficient_image = make_insufficient_view(image_tensor)
+        global_image = globally_relight(image_tensor, rng=rng)
+        local_image, changed_mask = locally_relight(
+            image_tensor,
+            mask_tensor,
+            rng=rng,
+        )
+        insufficient_image = make_insufficient_view(image_tensor, rng=rng)
 
         return {
             "original": _branch(image_tensor, 0, 1, zero_mask),

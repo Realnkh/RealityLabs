@@ -64,6 +64,8 @@ adapter returns `null` for them so they never enter the corpus.
 node datasets/lighting-people/build-manifest.js \
   --root ./datasets/lighting-people/images/yale-b \
   --license "Extended Yale Face Database B - research use" \
+  --terms-snapshot "terms/extended-yale-b-research-use.txt" \
+  --confirm-training-permission \
   --source-url "https://academictorrents.com/details/06e479f338b56fa5948c40287b66f68236a14612"
 ```
 
@@ -97,11 +99,13 @@ for a one-off.
 ## Build a manifest
 
 ```bash
-node datasets/lighting-people/build-manifest.js --root ./datasets/lighting-people/images/yale-b --license "Extended Yale B research use" --source-url "https://libguides.princeton.edu/facedatabases"
+node datasets/lighting-people/build-manifest.js --root ./datasets/lighting-people/images/yale-b --license "Extended Yale B research use" --terms-snapshot "terms/extended-yale-b-research-use.txt" --confirm-training-permission --source-url "https://libguides.princeton.edu/facedatabases"
 ```
 
-`--license` is required and is written verbatim into the manifest, so the terms
-the images were obtained under travel with the data.
+`--license` and `--terms-snapshot` are required and written verbatim into the
+manifest. Training permission defaults to `unconfirmed`; only the operator's
+explicit `--confirm-training-permission` attestation changes it to `confirmed`.
+The trainer rejects unconfirmed exports.
 
 ## Manifest shape
 
@@ -280,7 +284,8 @@ node datasets/lighting-people/export-training-set.js \
 ```
 
 Output is `images/<split>/*.png`, `masks/<split>/*.png`, and
-`lighting-manifest.csv` with the seven columns `validate_manifest.py` requires.
+`lighting-manifest.csv` with the nine columns `validate_manifest.py` requires,
+including the immutable terms snapshot and explicit training-permission state.
 Images are 8-bit greyscale PNG, written by `png.js` — the repository has no
 runtime dependencies, so the four chunks are assembled over node's `zlib` rather
 than via an encoder.

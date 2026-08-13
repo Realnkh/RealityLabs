@@ -10,6 +10,15 @@
     return 1 / (1 + Math.exp(-Number(value)));
   }
 
+  function calibratedProbability(logit, temperature) {
+    const numericTemperature = Number(temperature);
+    const safeTemperature =
+      Number.isFinite(numericTemperature) && numericTemperature > 0
+        ? numericTemperature
+        : 1;
+    return sigmoid(Number(logit) / safeTemperature);
+  }
+
   function tensorData(tensor) {
     return tensor?.data || tensor;
   }
@@ -89,12 +98,16 @@
     sampledAt = Date.now(),
     testedScope = 'Current Layer 1 point of interest',
     model = { name: 'transpaency-lighting', version: 'unversioned' },
+    calibration = null,
     thresholds = {},
   }) {
-    const anomalyThreshold = thresholds.anomaly ?? 0.8;
-    const sufficiencyThreshold = thresholds.sufficiency ?? 0.6;
-    const maskThreshold = thresholds.mask ?? 0.65;
-    const minimumFindingArea = thresholds.minimumFindingArea ?? 0.004;
+    const effectiveThresholds = calibration?.thresholds || thresholds;
+    const anomalyThreshold = effectiveThresholds.anomaly ?? 0.8;
+    const sufficiencyThreshold = effectiveThresholds.sufficiency ?? 0.6;
+    const maskThreshold = effectiveThresholds.mask ?? 0.65;
+    const minimumFindingArea =
+      effectiveThresholds.minimumFindingArea ?? 0.004;
+    const confidenceCalibration = calibration?.confidenceCalibration || {};
     const anomalyData = tensorData(outputs?.anomaly_logits);
     const sufficiencyData = tensorData(outputs?.sufficiency_logits);
     const maskTensor = outputs?.anomaly_mask_logits;
@@ -122,8 +135,14 @@
       };
     }
 
-    const anomalyProbability = sigmoid(anomalyData[0]);
-    const sufficiencyProbability = sigmoid(sufficiencyData[0]);
+    const anomalyProbability = calibratedProbability(
+      anomalyData[0],
+      confidenceCalibration.anomalyTemperature
+    );
+    const sufficiencyProbability = calibratedProbability(
+      sufficiencyData[0],
+      confidenceCalibration.sufficiencyTemperature
+    );
     const findings = connectedFindings(
       maskData,
       maskWidth,
@@ -158,7 +177,12 @@
       confidence:
         status === 'insufficient'
           ? null
-          : Number(anomalyProbability.toFixed(4)),
+          : Number(
+              (status === 'anomaly_detected'
+                ? anomalyProbability
+                : 1 - anomalyProbability
+              ).toFixed(4)
+            ),
       testedScope,
       model,
       findings: status === 'anomaly_detected' ? findings : [],
@@ -171,6 +195,7 @@
   }
 
   return {
+    calibratedProbability,
     connectedFindings,
     postprocessLightingOutputs,
   };

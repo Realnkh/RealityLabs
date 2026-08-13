@@ -130,6 +130,15 @@ function csvEscape(value) {
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+function trainingRights(source = {}) {
+  return {
+    license: source.license ?? '',
+    terms_snapshot: source.termsSnapshot ?? '',
+    training_permission:
+      source.trainingPermission === 'confirmed' ? 'confirmed' : 'unconfirmed',
+  };
+}
+
 function main() {
   const flags = parseArgs(process.argv.slice(2));
   if (flags.help) {
@@ -310,7 +319,7 @@ function main() {
       // framing appearing in two splits, which the validator also checks.
       scene_id: `${record.subjectId}-${record.pose ?? 'none'}`,
       source_id: manifest.source?.datasetId ?? 'unknown',
-      license: manifest.source?.license ?? 'unspecified',
+      ...trainingRights(manifest.source),
     });
   }
 
@@ -322,6 +331,8 @@ function main() {
     'scene_id',
     'source_id',
     'license',
+    'terms_snapshot',
+    'training_permission',
   ];
   const csv = [
     columns.join(','),
@@ -357,6 +368,7 @@ function main() {
           + `(${(Math.max(...silhouetteStats.map((s) => s.darkFraction)) * 100).toFixed(1)}% worst)\n`
         : '')
       + `Skipped       : ${skipped.length}\n`
+      + `Permission    : ${trainingRights(manifest.source).training_permission}\n`
       + `Manifest      : ${path.join(outDir, 'lighting-manifest.csv')}\n`
   );
 }
@@ -369,4 +381,5 @@ module.exports = {
   meanInsideMask,
   darkFractionInside,
   csvEscape,
+  trainingRights,
 };

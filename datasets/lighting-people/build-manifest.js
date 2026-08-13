@@ -8,11 +8,16 @@ const { listImageFiles, buildManifest } = require('./manifest');
 const USAGE = `Build a Layer 6A lighting-people dataset manifest.
 
 Usage:
-  node datasets/lighting-people/build-manifest.js --root <dir> --license <id> [options]
+  node datasets/lighting-people/build-manifest.js --root <dir> --license <id> --terms-snapshot <id> [options]
 
 Options:
   --root <dir>        Directory holding the obtained dataset images (required)
   --license <id>      License or agreement the images were obtained under (required)
+  --terms-snapshot <id>
+                      File or immutable identifier for the reviewed terms (required)
+  --confirm-training-permission
+                      Attest that those terms permit model training. Without this
+                      flag, exported trainer rows remain unconfirmed and are rejected.
   --source-url <url>  Where the dataset was obtained from
   --dataset <id>      Adapter to use instead of auto-detection
   --out <file>        Manifest output path (default: <root>/manifest.json)
@@ -32,6 +37,10 @@ function parseArgs(argv) {
       flags.hash = false;
       continue;
     }
+    if (arg === '--confirm-training-permission') {
+      flags['confirm-training-permission'] = true;
+      continue;
+    }
     const key = arg.replace(/^--/, '');
     if (arg.startsWith('--') && argv[i + 1] && !argv[i + 1].startsWith('--')) {
       flags[key] = argv[i + 1];
@@ -48,8 +57,10 @@ function main() {
     return;
   }
 
-  if (!flags.root || !flags.license) {
-    process.stderr.write('Both --root and --license are required.\n\n');
+  if (!flags.root || !flags.license || !flags['terms-snapshot']) {
+    process.stderr.write(
+      '--root, --license, and --terms-snapshot are required.\n\n'
+    );
     process.stderr.write(USAGE);
     process.exitCode = 2;
     return;
@@ -83,6 +94,10 @@ function main() {
       datasetId: adapter.id,
       license: flags.license,
       sourceUrl: flags['source-url'] ?? null,
+      termsSnapshot: flags['terms-snapshot'],
+      trainingPermission: flags['confirm-training-permission']
+        ? 'confirmed'
+        : 'unconfirmed',
       obtainedBy: 'operator',
       builtAt: new Date().toISOString(),
     },
@@ -99,6 +114,7 @@ function main() {
       `Subjects: ${manifest.counts.subjects} ` +
       `(${manifest.counts.multiConditionSubjects} with 2+ lighting conditions)\n` +
       `Skipped:  ${skipped.length}\n` +
+      `Training: ${manifest.source.trainingPermission}\n` +
       `Manifest: ${outPath}\n`
   );
 }

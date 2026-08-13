@@ -14,16 +14,22 @@ def _photometric_transform(image, exposure, temperature, gamma):
     return (transformed * exposure * temperature_scale).clamp(0, 1)
 
 
-def globally_relight(image):
+def _random_source(rng):
+    return rng if rng is not None else random
+
+
+def globally_relight(image, rng=None):
+    rng = _random_source(rng)
     return _photometric_transform(
         image,
-        exposure=random.uniform(0.72, 1.3),
-        temperature=random.uniform(-0.16, 0.16),
-        gamma=random.uniform(0.78, 1.28),
+        exposure=rng.uniform(0.72, 1.3),
+        temperature=rng.uniform(-0.16, 0.16),
+        gamma=rng.uniform(0.78, 1.28),
     )
 
 
-def locally_relight(image, subject_mask):
+def locally_relight(image, subject_mask, rng=None):
+    rng = _random_source(rng)
     height, width = subject_mask.shape[-2:]
     kernel = max(5, round(min(height, width) * 0.035))
     if kernel % 2 == 0:
@@ -31,23 +37,24 @@ def locally_relight(image, subject_mask):
     feathered_mask = gaussian_blur(subject_mask, [kernel, kernel]).clamp(0, 1)
     altered = _photometric_transform(
         image,
-        exposure=random.choice(
-            [random.uniform(0.42, 0.7), random.uniform(1.35, 1.75)]
+        exposure=rng.choice(
+            [rng.uniform(0.42, 0.7), rng.uniform(1.35, 1.75)]
         ),
-        temperature=random.choice(
-            [random.uniform(-0.34, -0.18), random.uniform(0.18, 0.34)]
+        temperature=rng.choice(
+            [rng.uniform(-0.34, -0.18), rng.uniform(0.18, 0.34)]
         ),
-        gamma=random.choice(
-            [random.uniform(0.58, 0.78), random.uniform(1.3, 1.65)]
+        gamma=rng.choice(
+            [rng.uniform(0.58, 0.78), rng.uniform(1.3, 1.65)]
         ),
     )
     composite = image * (1 - feathered_mask) + altered * feathered_mask
     return composite.clamp(0, 1), (feathered_mask >= 0.08).float()
 
 
-def make_insufficient_view(image):
-    if random.random() < 0.5:
-        return (image * random.uniform(0.03, 0.12)).clamp(0, 1)
+def make_insufficient_view(image, rng=None):
+    rng = _random_source(rng)
+    if rng.random() < 0.5:
+        return (image * rng.uniform(0.03, 0.12)).clamp(0, 1)
 
     kernel = max(9, round(min(image.shape[-2:]) * 0.09))
     if kernel % 2 == 0:

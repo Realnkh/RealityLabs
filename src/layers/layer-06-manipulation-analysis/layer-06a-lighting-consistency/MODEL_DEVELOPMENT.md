@@ -61,15 +61,16 @@ background leakage.
 Copy `training/manifest.example.csv` and add one row per authentic image:
 
 ```csv
-image_path,mask_path,split,person_id,scene_id,source_id,license
-data/images/train/example.jpg,data/masks/train/example.png,train,p001,s001,set-a,consented-research-use
+image_path,mask_path,split,person_id,scene_id,source_id,license,terms_snapshot,training_permission
+data/images/train/example.jpg,data/masks/train/example.png,train,p001,s001,set-a,consented-research-use,terms/set-a-v1.txt,confirmed
 ```
 
 Paths may be absolute or relative to the manifest. The `person_id` and
 `scene_id` columns document and audit the required split boundaries.
-`source_id` and `license` record the data origin and permitted use. Use
-pseudonymous person identifiers; do not place names or other direct identifiers
-in the manifest.
+`source_id`, `license`, and `terms_snapshot` record the data origin and exact
+terms reviewed. `training_permission` must be `confirmed`; the validator rejects
+anything else. Use pseudonymous person identifiers; do not place names or other
+direct identifiers in the manifest.
 
 Validate the manifest before training:
 
@@ -83,13 +84,15 @@ regions, required provenance fields, and person/scene isolation across splits.
 
 ## 4. Create the Python environment
 
-From the `training` directory on Windows:
+From the repository root on Windows, use the short root path for the virtual
+environment. Deeply nested environments can exceed Windows' legacy path limit
+while installing PyTorch:
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r src\layers\layer-06-manipulation-analysis\layer-06a-lighting-consistency\training\requirements.txt
 ```
 
 PyTorch may require a platform-specific install command when using an NVIDIA
@@ -98,20 +101,17 @@ installing the remaining requirements.
 
 ## 5. Run a smoke test
 
-Begin with a very small manifest containing at least two people in every split:
+Run the complete procedural pipeline smoke from the `training` directory:
 
 ```powershell
-python train.py `
-  --manifest C:\path\to\lighting-manifest.csv `
-  --output runs\smoke `
-  --epochs 1 `
-  --batch-size 2 `
-  --workers 0 `
-  --no-pretrained
+python smoke_pipeline.py --output C:\path\to\runs\6a-pipeline-smoke
 ```
 
-The smoke test verifies loading, transformation generation, forward/backward
-passes, validation, and checkpoint writing. It does not measure model quality.
+The smoke generates rights-safe procedural shapes and verifies loading,
+forward/backward passes, calibration, evaluation, ONNX export and parity,
+static UINT8 quantization, artifact manifests, and the compression release gate.
+It deliberately ends with the release gate closed because procedural shapes do
+not measure lighting consistency in real people.
 
 ## 6. Train the baseline
 
@@ -120,6 +120,7 @@ For the first real experiment:
 ```powershell
 python train.py `
   --manifest C:\path\to\lighting-manifest.csv `
+  --dataset-version lighting-corpus-1 `
   --output runs\baseline `
   --epochs 30 `
   --batch-size 8
@@ -140,15 +141,21 @@ runs/baseline/
 
 ## 7. Evaluate
 
+First calibrate on validation as described below. Then evaluate the complete
+runtime decision path on test, including sufficiency and connected localization:
+
 ```powershell
 python evaluate.py `
   --manifest C:\path\to\lighting-manifest.csv `
-  --checkpoint runs\baseline\best.pt
+  --checkpoint runs\baseline\best.pt `
+  --calibration artifacts\lighting-calibration.json `
+  --output artifacts\lighting-evaluation.json
 ```
 
-This reports classification, false-positive, sufficiency, and mask-localization
-metrics on generated transformations. These metrics are useful for development
-but are not a release evaluation.
+This reports specificity, sensitivity, sufficiency admission/retention, and
+mask localization on deterministic generated transformations. The report
+always carries `thresholdsValidated: false`; it is useful for development but
+is not a release evaluation.
 
 Create a separate, human-reviewed real-world evaluation set containing:
 
@@ -197,17 +204,16 @@ high anomaly score with no localized region to `insufficient`, so a high value
 there means the model rarely produces a usable finding no matter how good the
 headline numbers look.
 
-**Temperatures are fitted but not yet applied.** `runtime/postprocess.js` uses a
-plain sigmoid, so the emitted thresholds are expressed in that same uncalibrated
-space and drop straight in. The fitted temperatures sit under
-`confidenceCalibration` for when the runtime divides by them; until it does, the
-decision is correct but the reported confidence is not a calibrated probability.
+Temperature scaling is applied by `runtime/postprocess.js`. Calibration selects
+thresholds in that same temperature-scaled probability space, so the runtime
+decision and its reported confidence use one coherent transformation.
 
 ## 9. Export ONNX
 
 ```powershell
 python export_onnx.py `
   --checkpoint runs\baseline\best.pt `
+  --model-version lighting-fp32-1 `
   --output artifacts\lighting-consistency.onnx
 ```
 
@@ -217,7 +223,10 @@ The export has one static `1×3×384×384` input and three outputs:
 - `sufficiency_logits`
 - `anomaly_mask_logits`
 
-Compare ONNX and PyTorch results on held-out images before deployment.
+Export validates the ONNX graph, runs numerical PyTorch/ONNX Runtime parity on
+deterministic inputs, embeds model/dataset metadata, hashes the artifact, and
+writes `lighting-consistency.manifest.json`. It refuses old checkpoints that do
+not carry a dataset version and manifest digest.
 
 ## 10. Produce the Chrome release artifact
 
@@ -240,6 +249,23 @@ it is trained and evaluated as a new model. Resizing a `384 x 384` model to a
 smaller input only at runtime is not compression; it is an unvalidated input
 distribution change.
 
+Create the first WASM candidate from the FP32 artifact:
+
+```powershell
+python quantize_onnx.py `
+  --input artifacts\lighting-consistency.onnx `
+  --input-manifest artifacts\lighting-consistency.manifest.json `
+  --manifest C:\path\to\lighting-manifest.csv `
+  --output artifacts\lighting-consistency-int8.onnx `
+  --model-version lighting-int8-1
+```
+
+Then run `calibrate.py --onnx-model` and `evaluate.py --onnx-model` separately
+for FP32 and INT8. Compare their artifact/evaluation pairs with
+`compare_artifacts.py`. That command fails unless both reports explicitly have
+validated thresholds, the candidate preserves the required metrics, and its
+artifact is smaller. Browser parity and performance remain separate gates.
+
 ## 11. Connect the local worker
 
 The platform adapter should remain thin. In Chrome, inference runs in a dedicated
@@ -252,9 +278,9 @@ is the equivalent development boundary:
 4. Normalize with the ImageNet mean and standard deviation used in
    `training/dataset.py`.
 5. Execute the ONNX model locally with ONNX Runtime Web.
-6. Pass the tensors to `runtime/postprocess.js`, along with the `thresholds`
-   block from the calibration artifact. Passing no thresholds falls back to
-   built-in defaults that were never fitted to your model.
+6. Pass the tensors to `runtime/postprocess.js` with the entire `calibration`
+   artifact. Passing only thresholds skips fitted temperature scaling; passing
+   nothing falls back to built-in development defaults.
 7. Send the resulting structured model result through the platform's sanitized
    message boundary: extension messaging in Chrome, IPC in Electron.
 8. Let Layer 2 attach the authoritative observation ID.

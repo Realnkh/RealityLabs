@@ -1,6 +1,9 @@
 import argparse
+import hashlib
 import json
 import random
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +13,11 @@ from torch.optim.lr_scheduler import CosineAnnealingLR
 from torch.utils.data import DataLoader
 
 from config import TrainingConfig
-from dataset import LightingConsistencyDataset, stack_training_branches
+from dataset import (
+    TRANSFORMATION_VERSION,
+    LightingConsistencyDataset,
+    stack_training_branches,
+)
 from losses import LightingConsistencyLoss
 from model import LightingConsistencyNet
 
@@ -20,10 +27,12 @@ def parse_args():
         description="Train the Layer 6A self-supervised lighting model."
     )
     parser.add_argument("--manifest", required=True)
+    parser.add_argument("--dataset-version", required=True)
     parser.add_argument("--output", default="runs/baseline")
     parser.add_argument("--epochs", type=int, default=TrainingConfig.epochs)
     parser.add_argument("--batch-size", type=int, default=TrainingConfig.batch_size)
     parser.add_argument("--workers", type=int, default=TrainingConfig.num_workers)
+    parser.add_argument("--input-size", type=int, default=TrainingConfig.input_size)
     parser.add_argument("--no-pretrained", action="store_true")
     return parser.parse_args()
 
@@ -42,6 +51,25 @@ def set_seed(seed):
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+    if torch.backends.cudnn.is_available():
+        torch.backends.cudnn.benchmark = False
+        torch.backends.cudnn.deterministic = True
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def validate_manifest(path):
+    validator = Path(__file__).with_name("validate_manifest.py")
+    subprocess.run(
+        [sys.executable, str(validator), "--manifest", str(path)],
+        check=True,
+    )
 
 
 def run_epoch(model, loader, criterion, device, optimizer=None):
@@ -76,20 +104,31 @@ def run_epoch(model, loader, criterion, device, optimizer=None):
 def main():
     args = parse_args()
     config = TrainingConfig(
+        input_size=args.input_size,
         epochs=args.epochs,
         batch_size=args.batch_size,
         num_workers=args.workers,
     )
     set_seed(config.seed)
     device = select_device()
+    manifest = Path(args.manifest).resolve()
+    validate_manifest(manifest)
     output = Path(args.output).resolve()
     output.mkdir(parents=True, exist_ok=True)
 
     train_dataset = LightingConsistencyDataset(
-        args.manifest, "train", config.input_size
+        manifest,
+        "train",
+        config.input_size,
+        training=True,
+        seed=config.seed,
     )
     validation_dataset = LightingConsistencyDataset(
-        args.manifest, "validation", config.input_size
+        manifest,
+        "validation",
+        config.input_size,
+        training=False,
+        seed=config.seed,
     )
     train_loader = DataLoader(
         train_dataset,
@@ -120,8 +159,17 @@ def main():
     scheduler = CosineAnnealingLR(optimizer, T_max=config.epochs)
     best_validation = float("inf")
 
+    dataset_metadata = {
+        "version": args.dataset_version,
+        "manifestSha256": file_sha256(manifest),
+        "transformationVersion": TRANSFORMATION_VERSION,
+    }
+    run_config = {
+        **config.to_dict(),
+        "dataset": dataset_metadata,
+    }
     (output / "config.json").write_text(
-        json.dumps(config.to_dict(), indent=2),
+        json.dumps(run_config, indent=2),
         encoding="utf-8",
     )
     print(
@@ -141,6 +189,7 @@ def main():
         checkpoint = {
             "model": model.state_dict(),
             "config": config.to_dict(),
+            "dataset": dataset_metadata,
             "epoch": epoch,
             "validation_loss": validation_losses["total"],
         }
