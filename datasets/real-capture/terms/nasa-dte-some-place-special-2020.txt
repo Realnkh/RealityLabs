@@ -1,0 +1,21 @@
+﻿source_id: jsc2020m000162_Down_to_Earth_Some_Place_Special
+title: NASA Down to Earth - Some Place Special (2020)
+details_page: https://archive.org/details/jsc2020m000162_Down_to_Earth_Some_Place_Special
+file: jsc2020m000162_Down_to_Earth_Some_Place_Special.mp4
+retrieved_utc: 2026-08-13T00:42:23.3841778Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: 
+rights: 
+possible-copyright-status: 
+publicdate: 2020-05-30 14:13:12
+uploader: john.l.stoll@nasa.gov
+collection: jsc-pao-video-collection, nasa
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

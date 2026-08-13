@@ -42,3 +42,11 @@ datasets/**/images/
 *.m4v
 *.avi
 *.webm
+
+# Agent tooling runtime state. Regenerated on every run and carrying embedded
+# timestamps, request UUIDs and per-machine counters, so tracking it guarantees
+# diff churn and cross-machine conflicts without recording anything about this
+# project. Written by the ruflo/claude-flow plugins, not by the pipeline.
+.claude-flow/
+.claude/proven-config.json
+.claude/.proven-config-version

@@ -1,0 +1,21 @@
+﻿source_id: his_girl_friday
+title: His Girl Friday (1940)
+details_page: https://archive.org/details/his_girl_friday
+file: his_girl_friday.mp4
+retrieved_utc: 2026-08-13T00:41:12.7423379Z
+license_basis_asserted: public-domain-us-not-renewed
+capture_population: film
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: http://creativecommons.org/licenses/publicdomain/
+rights: 
+possible-copyright-status: 
+publicdate: 2005-04-15 15:14:13
+uploader: akb@indymedia.org
+collection: Comedy_Films, feature_films, moviesandfilms
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

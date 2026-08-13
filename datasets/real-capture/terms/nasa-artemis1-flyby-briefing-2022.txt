@@ -1,0 +1,21 @@
+﻿source_id: art001m1503252244_Artemis_I_Outbound_Powered_Flyby_Briefing_221121
+title: NASA Artemis I Outbound Powered Flyby Briefing (2022)
+details_page: https://archive.org/details/art001m1503252244_Artemis_I_Outbound_Powered_Flyby_Briefing_221121
+file: art001m1503252244_Artemis_I_Outbound_Powered_Flyby_Briefing_221121.ia.mp4
+retrieved_utc: 2026-08-13T00:41:13.4799099Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: 
+rights: 
+possible-copyright-status: 
+publicdate: 2022-11-29 05:13:16
+uploader: john.l.stoll@nasa.gov
+collection: jsc-pao-video-collection, nasa
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

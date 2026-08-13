@@ -1,0 +1,21 @@
+﻿source_id: night_of_the_living_dead_dvd
+title: Night of the Living Dead (1968)
+details_page: https://archive.org/details/night_of_the_living_dead_dvd
+file: Night.mp4
+retrieved_utc: 2026-08-13T00:41:12.5399867Z
+license_basis_asserted: public-domain-us-no-notice
+capture_population: film
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: http://creativecommons.org/licenses/publicdomain/
+rights: 
+possible-copyright-status: 
+publicdate: 2007-04-23 23:34:45
+uploader: webranger1962@gmail.com
+collection: SciFi_Horror, feature_films, moviesandfilms
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

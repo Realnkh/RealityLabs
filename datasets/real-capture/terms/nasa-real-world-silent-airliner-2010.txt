@@ -1,0 +1,21 @@
+﻿source_id: RealWorldTheSilentAirliner
+title: NASA Real World - The Silent Airliner (2010)
+details_page: https://archive.org/details/RealWorldTheSilentAirliner
+file: Rw22slientairClean.mp4
+retrieved_utc: 2026-08-13T00:41:36.8450329Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: 
+rights: 
+possible-copyright-status: 
+publicdate: 2010-06-15 23:46:54
+uploader: Shannon.Verstynen@nianet.org
+collection: nasa, nasaeclips
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

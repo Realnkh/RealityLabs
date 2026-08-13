@@ -1,0 +1,21 @@
+﻿source_id: ISSVideoResourceLifeOnStation720p
+title: NASA ISS Video Resource - Life On Station
+details_page: https://archive.org/details/ISSVideoResourceLifeOnStation720p
+file: ISS Video Resource_LifeOnStation_720p.mp4
+retrieved_utc: 2026-08-13T00:41:36.7443358Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: http://creativecommons.org/publicdomain/mark/1.0/
+rights: 
+possible-copyright-status: 
+publicdate: 2013-11-14 22:26:17
+uploader: e.toma@nasa.gov
+collection: jsc-pao-video-collection, nasa
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

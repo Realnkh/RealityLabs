@@ -1,0 +1,21 @@
+﻿source_id: jsc2019m001191downtoearthwhatelseisoutthere
+title: NASA Down to Earth - What Else Is Out There (2019)
+details_page: https://archive.org/details/jsc2019m001191downtoearthwhatelseisoutthere
+file: jsc2019m001191_Down to Earth - What Else is Out There.mp4
+retrieved_utc: 2026-08-13T00:42:23.6001576Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: 
+rights: 
+possible-copyright-status: 
+publicdate: 2019-12-10 19:41:31
+uploader: dexter.herbert-1@nasa.gov
+collection: jsc-pao-video-collection, nasa
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

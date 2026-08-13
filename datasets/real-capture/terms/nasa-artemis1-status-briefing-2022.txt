@@ -1,0 +1,21 @@
+﻿source_id: Artemis_I_Mission_Status_Briefing_221128_1729981
+title: NASA Artemis I Mission Status Briefing (2022)
+details_page: https://archive.org/details/Artemis_I_Mission_Status_Briefing_221128_1729981
+file: Artemis_I_Mission_Status_Briefing_221128_1729981.ia.mp4
+retrieved_utc: 2026-08-13T00:41:14.7086893Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: 
+rights: 
+possible-copyright-status: 
+publicdate: 2022-12-01 22:28:55
+uploader: john.l.stoll@nasa.gov
+collection: jsc-pao-video-collection, nasa
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

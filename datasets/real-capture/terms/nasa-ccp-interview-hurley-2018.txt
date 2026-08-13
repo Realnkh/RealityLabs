@@ -1,0 +1,21 @@
+﻿source_id: jsc2018m000970-CCP_Interview_Hurley.mxf
+title: NASA Commercial Crew Interview - Hurley (2018)
+details_page: https://archive.org/details/jsc2018m000970-CCP_Interview_Hurley.mxf
+file: jsc2018m000970-CCP_Interview_Hurley.mp4
+retrieved_utc: 2026-08-13T00:41:36.4905069Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: 
+rights: 
+possible-copyright-status: 
+publicdate: 2018-12-14 04:54:21
+uploader: john.l.stoll@nasa.gov
+collection: jsc-pao-video-collection, nasa
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.
