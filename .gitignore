@@ -33,7 +33,15 @@ fixtures/**/*.avi
 # `corpus/` is the conventional --out for datasets/real-capture/extract.py.
 # Committed instead: the intake code, sources.jsonl, report.json, and the
 # terms/ snapshots that record where each licence was read from.
-corpus/
+# Spelled out rather than a bare `corpus/`: git does not descend into a
+# directory excluded by a trailing-slash rule, so the two provenance files named
+# above could never be re-included. Frames live in corpus/real/images/ and stay
+# excluded by `corpus/real/*`.
+corpus/*
+!corpus/real/
+corpus/real/*
+!corpus/real/report.json
+!corpus/real/sources.jsonl
 datasets/real-capture/films/
 datasets/**/images/
 *.mp4
