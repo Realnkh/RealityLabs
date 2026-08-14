@@ -61,16 +61,27 @@ background leakage.
 Copy `training/manifest.example.csv` and add one row per authentic image:
 
 ```csv
-image_path,mask_path,split,person_id,scene_id,source_id,license,terms_snapshot,training_permission
-data/images/train/example.jpg,data/masks/train/example.png,train,p001,s001,set-a,consented-research-use,terms/set-a-v1.txt,confirmed
+image_path,mask_path,split,person_id,scene_id,source_id,license,terms_snapshot,permitted_use,training_permission
+data/images/train/example.jpg,data/masks/train/example.png,train,p001,s001,set-a,consented-research-use,terms/set-a-v1.txt,training_and_evaluation,confirmed
 ```
 
 Paths may be absolute or relative to the manifest. The `person_id` and
 `scene_id` columns document and audit the required split boundaries.
 `source_id`, `license`, and `terms_snapshot` record the data origin and exact
-terms reviewed. `training_permission` must be `confirmed`; the validator rejects
-anything else. Use pseudonymous person identifiers; do not place names or other
+terms reviewed. Use pseudonymous person identifiers; do not place names or other
 direct identifiers in the manifest.
+
+The last two columns are the rights gate, and they are two axes rather than one.
+`permitted_use` is what the terms allow — `unreviewed` (the default),
+`training_and_evaluation`, `evaluation_only`, or `prohibited` — and is a fact
+about the licence, answerable by reading it. `training_permission` is a fact
+about a person: that someone attested. Both must clear, and attestation cannot
+raise a row above what the licence records, so an `evaluation_only` source stays
+unconfirmed however carefully it was checked. The validator reports whichever is
+actually blocking rather than always naming the attestation, because "attest
+harder" is the wrong instruction when the terms are the problem. Section 3 of
+[the 6C dataset specification](../layer-06c-synthetic-media-detection/DATASET_SPECIFICATION.md)
+holds the full rule; it governs every corpus in this project, not just 6C's.
 
 Validate the manifest before training:
 

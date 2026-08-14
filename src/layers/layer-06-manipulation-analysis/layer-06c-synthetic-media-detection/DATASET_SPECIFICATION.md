@@ -62,11 +62,26 @@ row trains.
 `evaluation_only` exists because good public corpora are routinely released
 under exactly that condition, and section 7 wants a separately reviewed release
 set. Filing such a corpus as `unreviewed` discards a usable release set; filing
-it as permitted breaches the terms. Attestation cannot raise a row above what
-`permitted_use` records — `normalizeRights` in `src/training/label-store.js`
-forces `training_permission=unconfirmed` for anything short of
-`training_and_evaluation`, and `validate_manifest.py` names the actual blocker
-rather than telling you to attest harder.
+it as permitted breaches the terms.
+
+Attestation cannot raise a row above what `permitted_use` records. This rule
+governs every corpus in the project, not only 6C's, so it is enforced at each
+place a `training_permission=confirmed` can be minted — four gates, one rule:
+
+| Gate | Where |
+|---|---|
+| Labeling workbench | `normalizeRights` in `src/training/label-store.js` |
+| Real-capture intake | `resolve_rights` in `datasets/real-capture/manifest.py` |
+| Lighting-people intake | `resolveRights` in `datasets/lighting-people/rights.js` |
+| Validators | `validate_manifest.py` under 6A and 6C |
+
+Each forces `training_permission=unconfirmed` for anything short of
+`training_and_evaluation`, and each names the actual blocker rather than telling
+you to attest harder. They restate the rule rather than sharing an
+implementation: two are Python, two are JavaScript, they run against different
+manifest shapes, and the shared thing is this specification. A gate that only
+checked at validation time would be too late — by then the corpus is assembled
+and the manifest already reads as attested.
 
 If permission is unclear, keep `permitted_use=unreviewed` and the row stays out
 of all training and evaluation runs. Public availability does not itself grant

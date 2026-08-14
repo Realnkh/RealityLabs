@@ -22,6 +22,7 @@ COLUMNS = (
     "source_id",
     "license",
     "terms_snapshot",
+    "permitted_use",
     "training_permission",
 )
 
@@ -110,6 +111,11 @@ def main():
                     "source_id": "procedural-smoke-v1",
                     "license": "public-domain-procedural-fixture",
                     "terms_snapshot": "TERMS.txt",
+                    # Genuinely permitted rather than waved through: these
+                    # pixels are drawn by the loop below, so there is no third
+                    # party whose terms could withhold anything. A fixture is
+                    # the one case where both axes may be filled in by code.
+                    "permitted_use": "training_and_evaluation",
                     "training_permission": "confirmed",
                 }
             )

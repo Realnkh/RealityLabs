@@ -20,6 +20,7 @@ const { encodeGreyscalePng } = require('./png');
 const { detectSubjectRegion, pixelVariance } = require('./region-detect');
 const { segmentSubject, boxFillRatio } = require('./segment');
 const { assignSplits, findSubjectLeakage } = require('./split');
+const { resolveRights } = require('./rights');
 
 const USAGE = `Export Layer 6A trainer-ready images, masks, and manifest.
 
@@ -130,12 +131,27 @@ function csvEscape(value) {
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+// The manifest already resolved these, and this re-resolves them anyway.
+//
+// build-manifest.js writes a JSON file that can be hand-edited, copied between
+// corpora, or produced by an older build, so `trainingPermission: confirmed`
+// arriving here is a claim, not a guarantee. Re-applying the ladder at the
+// boundary is the same discipline Layer 10 uses when it re-checks bindings a
+// provider already checked: the cost is one function call, and the failure it
+// prevents is a row training under a licence that never permitted it.
 function trainingRights(source = {}) {
+  const rights = resolveRights({
+    license: source.license,
+    termsSnapshot: source.termsSnapshot,
+    permittedUse: source.permittedUse,
+    attested: source.trainingPermission === 'confirmed',
+  });
+
   return {
-    license: source.license ?? '',
-    terms_snapshot: source.termsSnapshot ?? '',
-    training_permission:
-      source.trainingPermission === 'confirmed' ? 'confirmed' : 'unconfirmed',
+    license: rights.license,
+    terms_snapshot: rights.termsSnapshot,
+    permitted_use: rights.permittedUse,
+    training_permission: rights.trainingPermission,
   };
 }
 
@@ -332,6 +348,7 @@ function main() {
     'source_id',
     'license',
     'terms_snapshot',
+    'permitted_use',
     'training_permission',
   ];
   const csv = [
@@ -368,6 +385,7 @@ function main() {
           + `(${(Math.max(...silhouetteStats.map((s) => s.darkFraction)) * 100).toFixed(1)}% worst)\n`
         : '')
       + `Skipped       : ${skipped.length}\n`
+      + `Permitted use : ${trainingRights(manifest.source).permitted_use}\n`
       + `Permission    : ${trainingRights(manifest.source).training_permission}\n`
       + `Manifest      : ${path.join(outDir, 'lighting-manifest.csv')}\n`
   );

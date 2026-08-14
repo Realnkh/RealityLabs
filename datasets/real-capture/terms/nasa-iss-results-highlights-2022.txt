@@ -4,6 +4,7 @@ details_page: https://archive.org/details/jsc2023m000061_2022_ISS_Results_Highli
 file: jsc2023m000061_2022_ISS_Results_Highlights-MP4.ia.mp4
 retrieved_utc: 2026-08-13T00:42:24.1359125Z
 license_basis_asserted: public-domain-us-government-work
+permitted_use: unreviewed
 capture_population: digital
 
 -- archive.org item metadata, as read on the date above --
@@ -17,5 +18,10 @@ collection: jsc-pao-video-collection, nasa
 -- NOTE --
 archive.org licence fields are uploader-supplied and are not a verified
 copyright determination. license_basis_asserted is why this title was
-selected; it has not been confirmed by counsel. attested stays false in
-sources.json until a human checks this snapshot.
+selected; it has not been confirmed by counsel.
+
+permitted_use is therefore unreviewed, and that is the binding axis: a row
+cannot train until someone reads this snapshot and records what the terms
+allow. attested stays false in sources.json for the same reason, and would
+not be enough on its own -- attesting records that you read the terms, it
+cannot widen them.

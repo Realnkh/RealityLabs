@@ -6,7 +6,8 @@ Public-domain film and TV, or any free source. Frames come out as stills with a
     python extract.py --sources sources.json --out ./corpus/real
     python extract.py --source ./films/nosferatu.mkv --title "Nosferatu (1922)" \
         --source-id archive-org-nosferatu --license public-domain-us \
-        --terms-snapshot ./terms/nosferatu.txt --out ./corpus/real
+        --terms-snapshot ./terms/nosferatu.txt \
+        --permitted-use training_and_evaluation --attest --out ./corpus/real
 
 ## What this is for
 
@@ -50,9 +51,11 @@ import shots as shot_tools
 import video as video_tools
 from manifest import (
     MANIFEST_COLUMNS,
+    PERMITTED_USE,
     corpus_warnings,
     manifest_row,
     resolve_rights,
+    sampled_shot_count,
     stable_split,
 )
 
@@ -78,11 +81,23 @@ def parse_args():
         help="Stable reference to the terms the license was read from.",
     )
     parser.add_argument(
+        "--permitted-use",
+        choices=PERMITTED_USE,
+        default="unreviewed",
+        help=(
+            "What the terms for --source allow (default unreviewed). Only "
+            "'training_and_evaluation' can reach a confirmed training "
+            "permission — --attest records that you read the terms, it cannot "
+            "widen them."
+        ),
+    )
+    parser.add_argument(
         "--attest",
         action="store_true",
         help=(
-            "Assert training permission for --source. Requires --license and "
-            "--terms-snapshot; without both, rows stay unconfirmed."
+            "Assert training permission for --source. Requires --license, "
+            "--terms-snapshot and --permitted-use training_and_evaluation; "
+            "short of all three, rows stay unconfirmed."
         ),
     )
     parser.add_argument("--out", required=True, help="Output directory.")
@@ -137,6 +152,10 @@ def load_sources(arguments):
                 "source_id": entry.get("source_id") or "unspecified-collection",
                 "license": entry.get("license", ""),
                 "terms_snapshot": entry.get("terms_snapshot", ""),
+                # Absent means unreviewed, as does anything unrecognised —
+                # resolve_rights normalizes it, so a typo cannot read as a
+                # wider grant than the terms give.
+                "permitted_use": entry.get("permitted_use", ""),
                 "attested": bool(entry.get("attested")),
                 "person_id": entry.get("person_id", ""),
             }
@@ -154,6 +173,7 @@ def load_sources(arguments):
             "source_id": arguments.source_id or "unspecified-collection",
             "license": arguments.license,
             "terms_snapshot": arguments.terms_snapshot,
+            "permitted_use": arguments.permitted_use,
             "attested": arguments.attest,
             "person_id": "",
         }
@@ -275,8 +295,10 @@ def process_source(source, *, tools, arguments, images_directory):
         "extractionFailures": failures,
         "license": rights["license"],
         "termsSnapshot": rights["terms_snapshot"],
+        "permittedUse": rights["permitted_use"],
         "trainingPermission": rights["training_permission"],
         "attestationIncomplete": rights["attestation_incomplete"],
+        "trainingUseNotPermitted": rights["training_use_not_permitted"],
         "recordedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     return rows, record
@@ -297,7 +319,7 @@ def main():
 
     all_rows = []
     records = []
-    total_shots = 0
+    detected_shots = 0
 
     for source in sources:
         print(f"{source['title']} ...", flush=True)
@@ -309,14 +331,15 @@ def main():
         )
         all_rows.extend(rows)
         records.append(record)
-        total_shots += record.get("shots", 0)
+        detected_shots += record.get("shots", 0)
 
         if record.get("skipped"):
             print(f"  skipped: {record['skipped']}")
         else:
             print(
                 f"  {record['shots']} shots -> {record['framesWritten']} frames "
-                f"[{record['split']}] {record['trainingPermission']}"
+                f"[{record['split']}] {record['trainingPermission']} "
+                f"(permitted_use={record['permittedUse']})"
             )
 
     if not all_rows:
@@ -331,7 +354,14 @@ def main():
         for record in records:
             handle.write(json.dumps(record) + "\n")
 
-    warnings = corpus_warnings(all_rows, sources, total_shots)
+    # The sample size is the number of shots that produced a frame, not the
+    # number segmentation found. `--max-per-title` stops a title mid-list, so
+    # the tail of its shots contributes nothing — counting those would inflate
+    # the one figure the README tells every downstream reader to divide by.
+    sampled_shots = sampled_shot_count(all_rows)
+    warnings = corpus_warnings(
+        all_rows, sources, sampled_shots, detected_shots=detected_shots
+    )
     confirmed = sum(
         1 for row in all_rows if row["training_permission"] == "confirmed"
     )
@@ -341,7 +371,15 @@ def main():
         "titles": len(records),
         "rows": len(all_rows),
         "trainable": confirmed,
-        "sampleSize": shot_tools.effective_sample_size(total_shots, len(all_rows)),
+        # `trainable` alone hides why the rest are not. These two axes fail for
+        # different reasons and only one of them is fixable by attesting.
+        "byPermittedUse": {
+            value: sum(1 for row in all_rows if row["permitted_use"] == value)
+            for value in PERMITTED_USE
+        },
+        "sampleSize": shot_tools.effective_sample_size(
+            sampled_shots, len(all_rows), detected_shots=detected_shots
+        ),
         "bySplit": {
             name: sum(1 for row in all_rows if row["split"] == name)
             for name in ("train", "validation", "test")
@@ -368,7 +406,7 @@ def main():
     (out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
     print()
-    print(f"{len(all_rows)} frames from {total_shots} shots -> {out}")
+    print(f"{len(all_rows)} frames from {sampled_shots} shots -> {out}")
     print(f"  train {report['bySplit']['train']}  "
           f"validation {report['bySplit']['validation']}  "
           f"test {report['bySplit']['test']}")

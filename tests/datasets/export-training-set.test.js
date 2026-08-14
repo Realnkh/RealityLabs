@@ -177,18 +177,65 @@ test('training rights remain unconfirmed until explicitly attested upstream', ()
   assert.deepEqual(trainingRights({ license: 'research-use' }), {
     license: 'research-use',
     terms_snapshot: '',
+    permitted_use: 'unreviewed',
     training_permission: 'unconfirmed',
   });
   assert.deepEqual(
     trainingRights({
       license: 'research-use',
       termsSnapshot: 'terms/research-use-v1.txt',
+      permittedUse: 'training_and_evaluation',
       trainingPermission: 'confirmed',
     }),
     {
       license: 'research-use',
       terms_snapshot: 'terms/research-use-v1.txt',
+      permitted_use: 'training_and_evaluation',
       training_permission: 'confirmed',
     }
   );
+});
+
+// The manifest is a file: it can be hand-edited or come from an older build, so
+// a `confirmed` arriving here is a claim to re-check, not a result to copy.
+test('an upstream confirmation cannot outrank what the licence permits', () => {
+  for (const permittedUse of ['evaluation_only', 'prohibited', 'unreviewed']) {
+    const rights = trainingRights({
+      license: 'research-use',
+      termsSnapshot: 'terms/research-use-v1.txt',
+      permittedUse,
+      trainingPermission: 'confirmed',
+    });
+    assert.equal(
+      rights.training_permission,
+      'unconfirmed',
+      `${permittedUse} must not export as confirmed`
+    );
+    assert.equal(rights.permitted_use, permittedUse);
+  }
+});
+
+// A manifest written before permitted_use existed has no such field. It must
+// read as unreviewed rather than inheriting the old one-axis confirmation.
+test('a manifest predating the second axis exports as unreviewed', () => {
+  const rights = trainingRights({
+    license: 'research-use',
+    termsSnapshot: 'terms/research-use-v1.txt',
+    trainingPermission: 'confirmed',
+  });
+
+  assert.equal(rights.permitted_use, 'unreviewed');
+  assert.equal(rights.training_permission, 'unconfirmed');
+});
+
+test('an unrecognised permitted_use narrows rather than widens', () => {
+  const rights = trainingRights({
+    license: 'research-use',
+    termsSnapshot: 'terms/research-use-v1.txt',
+    permittedUse: 'training-and-evaluation', // hyphens, not underscores
+    trainingPermission: 'confirmed',
+  });
+
+  assert.equal(rights.permitted_use, 'unreviewed');
+  assert.equal(rights.training_permission, 'unconfirmed');
 });

@@ -4,6 +4,7 @@ details_page: https://archive.org/details/TheStranger_0
 file: The_Stranger.mp4
 retrieved_utc: 2026-08-13T00:41:13.1430461Z
 license_basis_asserted: public-domain-us-not-renewed
+permitted_use: unreviewed
 capture_population: film
 
 -- archive.org item metadata, as read on the date above --
@@ -17,5 +18,10 @@ collection: Film_Noir, feature_films, moviesandfilms
 -- NOTE --
 archive.org licence fields are uploader-supplied and are not a verified
 copyright determination. license_basis_asserted is why this title was
-selected; it has not been confirmed by counsel. attested stays false in
-sources.json until a human checks this snapshot.
+selected; it has not been confirmed by counsel.
+
+permitted_use is therefore unreviewed, and that is the binding axis: a row
+cannot train until someone reads this snapshot and records what the terms
+allow. attested stays false in sources.json for the same reason, and would
+not be enough on its own -- attesting records that you read the terms, it
+cannot widen them.

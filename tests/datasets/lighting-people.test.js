@@ -17,6 +17,10 @@ const {
 const {
   parseArgs: parseBuildManifestArgs,
 } = require('../../datasets/lighting-people/build-manifest');
+const {
+  normalizePermittedUse,
+  resolveRights,
+} = require('../../datasets/lighting-people/rights');
 
 function writeTree(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lighting-people-'));
@@ -288,4 +292,79 @@ test('manifest CLI records training permission only after explicit attestation',
 
   assert.equal(unattested['confirm-training-permission'], undefined);
   assert.equal(attested['confirm-training-permission'], true);
+});
+
+test('manifest CLI carries the permitted-use flag through', () => {
+  const flags = parseBuildManifestArgs([
+    '--root',
+    'images',
+    '--license',
+    'research-use',
+    '--terms-snapshot',
+    'terms/v1.txt',
+    '--permitted-use',
+    'evaluation_only',
+  ]);
+
+  assert.equal(flags['permitted-use'], 'evaluation_only');
+  assert.equal(
+    parseBuildManifestArgs(['--root', 'images'])['permitted-use'],
+    undefined,
+    'absent means unreviewed, resolved downstream'
+  );
+});
+
+// The two axes fail for different reasons and only one is fixable by attesting,
+// so a gate that reports them as one flag sends people to the wrong repair.
+test('the rights gate keeps the licence and the attestation apart', () => {
+  const complete = {
+    license: 'research-use',
+    termsSnapshot: 'terms/v1.txt',
+    permittedUse: 'training_and_evaluation',
+    attested: true,
+  };
+
+  assert.equal(resolveRights(complete).trainingPermission, 'confirmed');
+  assert.equal(resolveRights({}).trainingPermission, 'unconfirmed');
+  assert.equal(
+    resolveRights({ ...complete, attested: false }).trainingPermission,
+    'unconfirmed',
+    'permissive terms do not attest themselves'
+  );
+
+  const restricted = resolveRights({
+    ...complete,
+    permittedUse: 'evaluation_only',
+  });
+  assert.equal(restricted.trainingPermission, 'unconfirmed');
+  assert.equal(
+    restricted.trainingUseNotPermitted,
+    true,
+    'a licence that says no is named as such'
+  );
+  assert.equal(
+    restricted.attestationIncomplete,
+    false,
+    'and is not blamed on a missing attestation'
+  );
+
+  const incomplete = resolveRights({ ...complete, termsSnapshot: '' });
+  assert.equal(incomplete.attestationIncomplete, true);
+  assert.equal(
+    incomplete.trainingUseNotPermitted,
+    false,
+    'a missing record is not a licence restriction'
+  );
+});
+
+test('permitted use narrows on anything it does not recognise', () => {
+  assert.equal(normalizePermittedUse(undefined), 'unreviewed');
+  assert.equal(normalizePermittedUse(''), 'unreviewed');
+  assert.equal(normalizePermittedUse('training'), 'unreviewed');
+  assert.equal(normalizePermittedUse('  Evaluation_Only '), 'evaluation_only');
+  assert.equal(
+    normalizePermittedUse('prohibited'),
+    'prohibited',
+    'the most restrictive value survives a round trip'
+  );
 });

@@ -52,8 +52,11 @@ python extract.py --sources sources.json --out ..\..\corpus\real
 Start from [sources.example.json](sources.example.json). Single titles work too:
 
 ```powershell
-python extract.py --source .\films\night-1968.mkv --title "Night of the Living Dead (1968)" --source-id archive-org-notld --license public-domain-us-no-notice --terms-snapshot .\terms\notld.txt --attest --out ..\..\corpus\real
+python extract.py --source .\films\night-1968.mkv --title "Night of the Living Dead (1968)" --source-id archive-org-notld --license public-domain-us-no-notice --terms-snapshot .\terms\notld.txt --permitted-use training_and_evaluation --attest --out ..\..\corpus\real
 ```
+
+`--permitted-use` and `--attest` are the two halves of [the rights
+gate](#the-rights-gate); without both, rows collect but cannot train.
 
 Re-running skips stills that already exist, so adding a title does not re-decode
 the corpus.
@@ -61,8 +64,9 @@ the corpus.
 ```
 out/
   images/          extracted stills, <sample_id>.jpg
-  manifest.csv     the 24 Layer 6C columns, authentic rows only
-  sources.jsonl    per-title provenance: probe, licence, attestation, timestamp
+  manifest.csv     the 25 Layer 6C columns, authentic rows only
+  sources.jsonl    per-title provenance: probe, licence, permitted use,
+                   attestation, timestamp
   report.json      counts, splits, warnings, limitations
 ```
 
@@ -83,6 +87,15 @@ prints the shot count next to the frame count.
 **Read every downstream figure against the shot count.** A corpus calling 5000
 frames 5000 samples would report a confident specificity resting on maybe 300
 real observations.
+
+Which makes it matter *which* shot count. `sampleSize.shots` counts the shots
+that contributed a frame, taken off `capture_group_id` in the rows themselves.
+`sampleSize.shotsDetected` counts what segmentation found on the timeline, and
+is always the larger of the two whenever `--max-per-title` truncated a title —
+a detected shot that yielded no frame is not an observation, and counting it
+would overstate independence in a report whose whole job is to stop that.
+`framesPerShot` divides by the honest one, so a value below `--per-shot` is a
+signal the denominator is wrong rather than a property of the footage.
 
 Three consequences worth knowing:
 
@@ -138,11 +151,38 @@ film is often a new work with new terms. Record where you read the terms in
 
 ## The rights gate
 
-`training_permission` defaults to `unconfirmed` and only becomes `confirmed` when
-a source is explicitly attested **and** carries both a `license` and a
-`terms_snapshot`. An attestation missing either degrades to unconfirmed and is
-reported as `attestation_incomplete` rather than rejected — the row still
-collects and can be inspected, it just cannot train.
+Two axes, and both have to clear. They answer different questions and fail for
+different reasons, so neither substitutes for the other:
+
+| Column | Question | Default |
+|---|---|---|
+| `permitted_use` | What do the terms **allow**? | `unreviewed` |
+| `training_permission` | Did **you** check, and record enough to prove it? | `unconfirmed` |
+
+`permitted_use` is one of `unreviewed`, `training_and_evaluation`,
+`evaluation_only`, or `prohibited`. Anything unrecognised — a typo in
+`sources.json`, a value from a future vocabulary — reads as `unreviewed`, so a
+malformed source can only ever narrow a grant, never widen one.
+
+`training_permission` becomes `confirmed` only when a source is explicitly
+attested, carries both a `license` and a `terms_snapshot`, **and** is
+`permitted_use=training_and_evaluation`.
+
+**Attestation cannot confirm training the licence does not permit.** Attesting is
+a record that you read the terms, not a power to rewrite them. A fully attested
+source under `evaluation_only` stays `unconfirmed` however carefully it was
+checked — and that is a different failure from a missing `terms_snapshot`, so the
+two are reported separately (`training_use_not_permitted` and
+`attestation_incomplete`) and the warnings name whichever one actually blocks the
+row. Telling someone to attest harder when the licence is the blocker sends them
+to fix the one thing they already did.
+
+Either way the row still collects and can be inspected; it just cannot train.
+
+Both are set per title in `sources.json`, or with `--permitted-use` and
+`--attest` for a single `--source`. `report.json` breaks the corpus down by
+`permitted_use` next to its `trainable` count, because that count alone hides
+which of the two axes is holding each row back.
 
 This is the same shape as `DEFAULT_RIGHTS` in
 [label-store.js](../../src/training/label-store.js) and `--source-provenance` in

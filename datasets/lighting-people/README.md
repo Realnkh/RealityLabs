@@ -65,6 +65,7 @@ node datasets/lighting-people/build-manifest.js \
   --root ./datasets/lighting-people/images/yale-b \
   --license "Extended Yale Face Database B - research use" \
   --terms-snapshot "terms/extended-yale-b-research-use.txt" \
+  --permitted-use training_and_evaluation \
   --confirm-training-permission \
   --source-url "https://academictorrents.com/details/06e479f338b56fa5948c40287b66f68236a14612"
 ```
@@ -99,20 +100,43 @@ for a one-off.
 ## Build a manifest
 
 ```bash
-node datasets/lighting-people/build-manifest.js --root ./datasets/lighting-people/images/yale-b --license "Extended Yale B research use" --terms-snapshot "terms/extended-yale-b-research-use.txt" --confirm-training-permission --source-url "https://libguides.princeton.edu/facedatabases"
+node datasets/lighting-people/build-manifest.js --root ./datasets/lighting-people/images/yale-b --license "Extended Yale B research use" --terms-snapshot "terms/extended-yale-b-research-use.txt" --permitted-use training_and_evaluation --confirm-training-permission --source-url "https://libguides.princeton.edu/facedatabases"
 ```
 
 `--license` and `--terms-snapshot` are required and written verbatim into the
-manifest. Training permission defaults to `unconfirmed`; only the operator's
-explicit `--confirm-training-permission` attestation changes it to `confirmed`.
-The trainer rejects unconfirmed exports.
+manifest. The trainer rejects unconfirmed exports.
+
+### Two axes, and both must clear
+
+`--permitted-use` records what the terms allow: `unreviewed` (the default),
+`training_and_evaluation`, `evaluation_only`, or `prohibited`. That is a fact
+about the licence, answerable by reading it.
+
+`--confirm-training-permission` records that a person checked. That is a fact
+about a person, answerable only by that person.
+
+They are separate because they fail for different reasons and only one is
+fixable by doing more work. "Nobody has read the terms" is answered by reading
+them; "the terms withhold training" is answered only by finding another source.
+**Attesting cannot widen a licence**, so `--confirm-training-permission` on an
+`evaluation_only` corpus still yields `training_permission=unconfirmed`, and
+build-manifest says so on the spot rather than leaving you to find it in the
+JSON. A corpus released for benchmarking but not training is a real and common
+case, and `evaluation_only` is where it belongs — filing it as `unreviewed`
+throws away a usable release set, and filing it as permitted breaches its terms.
+
+The same rule and the same vocabulary govern the workbench
+([label-store.js](../../src/training/label-store.js)) and the real-capture
+intake ([manifest.py](../real-capture/manifest.py)). Section 3 of
+[DATASET_SPECIFICATION.md](../../src/layers/layer-06-manipulation-analysis/layer-06c-synthetic-media-detection/DATASET_SPECIFICATION.md)
+is the source of truth for all three.
 
 ## Manifest shape
 
 ```json
 {
   "manifestVersion": 1,
-  "source": { "datasetId": "...", "license": "...", "sourceUrl": "...", "builtAt": "..." },
+  "source": { "datasetId": "...", "license": "...", "sourceUrl": "...", "permittedUse": "...", "trainingPermission": "...", "builtAt": "..." },
   "adapter": { "id": "...", "subjectKind": "human_face" },
   "counts": { "images": 0, "subjects": 0, "conditions": 0, "multiConditionSubjects": 0 },
   "images": [

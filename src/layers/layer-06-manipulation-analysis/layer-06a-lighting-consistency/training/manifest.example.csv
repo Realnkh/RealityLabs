@@ -1,4 +1,4 @@
-image_path,mask_path,split,person_id,scene_id,source_id,license,terms_snapshot,training_permission
-data/images/train/person-001-scene-001.jpg,data/masks/train/person-001-scene-001.png,train,person-001,scene-001,collection-a,consented-research-use,terms/collection-a-v1.txt,confirmed
-data/images/validation/person-101-scene-001.jpg,data/masks/validation/person-101-scene-001.png,validation,person-101,scene-101,collection-a,consented-research-use,terms/collection-a-v1.txt,confirmed
-data/images/test/person-201-scene-001.jpg,data/masks/test/person-201-scene-001.png,test,person-201,scene-201,collection-b,consented-research-use,terms/collection-b-v1.txt,confirmed
+image_path,mask_path,split,person_id,scene_id,source_id,license,terms_snapshot,permitted_use,training_permission
+data/images/train/person-001-scene-001.jpg,data/masks/train/person-001-scene-001.png,train,person-001,scene-001,collection-a,consented-research-use,terms/collection-a-v1.txt,training_and_evaluation,confirmed
+data/images/validation/person-101-scene-001.jpg,data/masks/validation/person-101-scene-001.png,validation,person-101,scene-101,collection-a,consented-research-use,terms/collection-a-v1.txt,training_and_evaluation,confirmed
+data/images/test/person-201-scene-001.jpg,data/masks/test/person-201-scene-001.png,test,person-201,scene-201,collection-b,consented-research-use,terms/collection-b-v1.txt,training_and_evaluation,confirmed
