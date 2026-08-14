@@ -1,0 +1,21 @@
+﻿source_id: iss068m260741802_Expedition_68_Crew-5_Post-Splash_News_Conference_230315
+title: NASA Expedition 68 Crew-5 Post-Splashdown News Conference (2023)
+details_page: https://archive.org/details/iss068m260741802_Expedition_68_Crew-5_Post-Splash_News_Conference_230315
+file: iss068m260741802_Expedition_68_Crew-5_Post-Splash_News_Conference_230315.ia.mp4
+retrieved_utc: 2026-08-13T00:41:14.8294247Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: 
+rights: 
+possible-copyright-status: 
+publicdate: 2023-08-27 20:18:19
+uploader: john.l.stoll@nasa.gov
+collection: jsc-pao-video-collection, nasa
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

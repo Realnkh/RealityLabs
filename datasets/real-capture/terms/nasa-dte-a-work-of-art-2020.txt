@@ -1,0 +1,21 @@
+﻿source_id: jsc2020m000087-Down_to_Earth_A_Work_of_Art
+title: NASA Down to Earth - A Work of Art (2020)
+details_page: https://archive.org/details/jsc2020m000087-Down_to_Earth_A_Work_of_Art
+file: jsc2020m000087-Down_to_Earth_A_Work_of_Art.mp4
+retrieved_utc: 2026-08-13T00:41:58.4554121Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: 
+rights: 
+possible-copyright-status: 
+publicdate: 2020-03-05 03:13:21
+uploader: john.l.stoll@nasa.gov
+collection: jsc-pao-video-collection, nasa
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

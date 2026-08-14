@@ -1,0 +1,21 @@
+﻿source_id: mclintok_widescreen
+title: McLintock! (1963)
+details_page: https://archive.org/details/mclintok_widescreen
+file: McLintock.mp4
+retrieved_utc: 2026-08-13T00:41:13.2519072Z
+license_basis_asserted: public-domain-us-not-renewed
+capture_population: film
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: http://creativecommons.org/licenses/publicdomain/
+rights: 
+possible-copyright-status: 
+publicdate: 2007-01-25 20:16:30
+uploader: scottsaunders@mac.com
+collection: Comedy_Films, feature_films, moviesandfilms
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

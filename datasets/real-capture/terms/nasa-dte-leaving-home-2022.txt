@@ -1,0 +1,21 @@
+﻿source_id: jsc2022m000235_Down_to_Earth_S2_E6_Leaving_Home
+title: NASA Down to Earth S2E6 - Leaving Home (2022)
+details_page: https://archive.org/details/jsc2022m000235_Down_to_Earth_S2_E6_Leaving_Home
+file: jsc2022m000235_Down_to_Earth_S2_E6_Leaving_Home-SOCIAL.ia.mp4
+retrieved_utc: 2026-08-13T00:42:23.1388561Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: 
+rights: 
+possible-copyright-status: 
+publicdate: 2022-09-22 13:56:03
+uploader: john.l.stoll@nasa.gov
+collection: jsc-pao-video-collection, nasa
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

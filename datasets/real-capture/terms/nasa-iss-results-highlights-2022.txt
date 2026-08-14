@@ -1,0 +1,21 @@
+﻿source_id: jsc2023m000061_2022_ISS_Results_Highlights
+title: NASA 2022 ISS Results Highlights
+details_page: https://archive.org/details/jsc2023m000061_2022_ISS_Results_Highlights
+file: jsc2023m000061_2022_ISS_Results_Highlights-MP4.ia.mp4
+retrieved_utc: 2026-08-13T00:42:24.1359125Z
+license_basis_asserted: public-domain-us-government-work
+capture_population: digital
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: 
+rights: 
+possible-copyright-status: 
+publicdate: 2023-01-31 02:40:54
+uploader: john.l.stoll@nasa.gov
+collection: jsc-pao-video-collection, nasa
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

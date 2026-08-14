@@ -33,7 +33,15 @@ fixtures/**/*.avi
 # `corpus/` is the conventional --out for datasets/real-capture/extract.py.
 # Committed instead: the intake code, sources.jsonl, report.json, and the
 # terms/ snapshots that record where each licence was read from.
-corpus/
+# Spelled out rather than a bare `corpus/`: git does not descend into a
+# directory excluded by a trailing-slash rule, so the two provenance files named
+# above could never be re-included. Frames live in corpus/real/images/ and stay
+# excluded by `corpus/real/*`.
+corpus/*
+!corpus/real/
+corpus/real/*
+!corpus/real/report.json
+!corpus/real/sources.jsonl
 datasets/real-capture/films/
 datasets/**/images/
 *.mp4
@@ -42,3 +50,11 @@ datasets/**/images/
 *.m4v
 *.avi
 *.webm
+
+# Agent tooling runtime state. Regenerated on every run and carrying embedded
+# timestamps, request UUIDs and per-machine counters, so tracking it guarantees
+# diff churn and cross-machine conflicts without recording anything about this
+# project. Written by the ruflo/claude-flow plugins, not by the pipeline.
+.claude-flow/
+.claude/proven-config.json
+.claude/.proven-config-version

@@ -1,0 +1,21 @@
+﻿source_id: VoyagetothePlanetofPrehistoricWomen
+title: Voyage to the Planet of Prehistoric Women (1967)
+details_page: https://archive.org/details/VoyagetothePlanetofPrehistoricWomen
+file: VoyagetothePlanetofPrehistoricWomen.mp4
+retrieved_utc: 2026-08-13T00:41:13.3718434Z
+license_basis_asserted: public-domain-us-not-renewed
+capture_population: film
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: http://creativecommons.org/licenses/publicdomain/
+rights: Copyright 1967 by The Filmgroup, Inc. (expired)
+possible-copyright-status: 
+publicdate: 2006-03-31 18:44:34
+uploader: archiverrichard-august@yahoo.com
+collection: film_scifi, feature_films, moviesandfilms
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.

@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2026-08-12",
+  "titles": 30,
+  "rows": 4697,
+  "trainable": 0,
+  "sampleSize": {
+    "frames": 4697,
+    "shots": 3749,
+    "framesPerShot": 1.25
+  },
+  "bySplit": {
+    "train": 3866,
+    "validation": 508,
+    "test": 323
+  },
+  "validatorReady": false,
+  "validatorNote": "Authentic-only corpus. Merge with synthetic rows before running validate_manifest.py, which requires both labels in every split.",
+  "warnings": [
+    "4697 of 4697 rows are training_permission=unconfirmed, so validate_manifest.py will reject them. Public domain is a claim about the work's copyright, not an attestation you have recorded \u2014 attest per source once you have checked it.",
+    "person_id is blank on every row, so the validator cannot enforce \u00a74 person isolation. Splitting by title bounds the leak but does not close it: an actor appearing in two films in different splits is still the same face on both sides.",
+    "4697 frames come from 3749 shots. The independent-sample count is the shot count: frames from one shot share a camera, a stock, a scan and a codec. Read any specificity or calibration figure against 3749, not 4697.",
+    "Film is its own capture signature \u2014 grain, telecine, 24fps motion blur, deliberate grading, heavy codec history. If this becomes the whole authentic class against a synthetic class of modern generator output, 6C and 6D learn 'film vs digital' and will read as excellent while measuring nothing. Mix in modern authentic photography before training."
+  ],
+  "limitations": [
+    "Frames from one shot are not independent samples.",
+    "Film carries its own capture signature and must not be the whole authentic class.",
+    "person_id is unrecorded unless asserted per source, so actor identity is not held out across titles.",
+    "No metadata or watermark audit was performed; every row is provenance_signal_state=unaudited."
+  ]
+}

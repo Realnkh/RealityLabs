@@ -1,0 +1,21 @@
+﻿source_id: TheStranger_0
+title: The Stranger (1946)
+details_page: https://archive.org/details/TheStranger_0
+file: The_Stranger.mp4
+retrieved_utc: 2026-08-13T00:41:13.1430461Z
+license_basis_asserted: public-domain-us-not-renewed
+capture_population: film
+
+-- archive.org item metadata, as read on the date above --
+licenseurl: http://creativecommons.org/licenses/publicdomain/
+rights: 
+possible-copyright-status: 
+publicdate: 2006-12-03 23:26:15
+uploader: josef_schrantz@freenet.de
+collection: Film_Noir, feature_films, moviesandfilms
+
+-- NOTE --
+archive.org licence fields are uploader-supplied and are not a verified
+copyright determination. license_basis_asserted is why this title was
+selected; it has not been confirmed by counsel. attested stays false in
+sources.json until a human checks this snapshot.
