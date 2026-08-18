@@ -244,19 +244,43 @@ one-off extraction for the six regions it does cover.
 The iris constants are deliberately excluded. Iris geometry is the most
 identifying landmark set on the face and no region in this taxonomy needs it.
 
-**Open decision, blocking implementation.** The six unsourced regions need a
-reproducible derivation. The recommended route is MediaPipe's
-`canonical_face_model.obj`, which carries 3D positions for all 468 vertices and
-is published in the MediaPipe repository rather than shipped in the npm package.
-With real coordinates, region assignment becomes a geometric derivation that a
-committed script can reproduce and a test can re-check — the nasal midline by
-sagittal position and protrusion, the orbital rim by offset outside the palpebral
-contour — rather than a list asserted from memory. Acquiring that file is a
-separate decision, since it means fetching an external asset into the repository.
+### Resolution: geometric derivation from the canonical model
 
-Until the six are sourced, `validateTopology` fails for `mediapipe-468`, which is
-the intended behaviour: an incomplete map must break the suite rather than
-silently measure the wrong landmarks.
+The six unsourced regions are derived instead from MediaPipe's
+`canonical_face_model.obj`, committed at
+`runtime/topologies/canonical/` with its hash, origin, and licence recorded in
+`PROVENANCE.md` beside it. It carries 3D positions for all 468 vertices, is inert
+geometry data, and is never loaded at runtime — it exists so the derivation is
+reproducible rather than asserted.
+
+With real coordinates, region membership becomes a geometric derivation from
+anatomy: the nasal dorsum by sagittal position and protrusion, the orbital rim by
+radial offset outside the palpebral contour, the jaw by the lower arc of
+`FACE_OVAL`. The published contours are used where they exist and are
+authoritative; the derivation fills only what they leave unnamed.
+
+**Feasibility is confirmed, not assumed.** Running the derivation over the
+canonical model assigns 338 of 468 vertices, populates all twelve regions, and
+leaves every region above `MIN_REGION_LANDMARKS`. The 130 unassigned vertices are
+interior tesselation and scalp, which no region claims by design.
+
+**Symmetry is the validation method.** Thresholds are applied without reference
+to which side of the midline a vertex falls on, so a rule catching arbitrary
+vertices would almost certainly produce unequal left and right counts. Every
+bilateral region must therefore derive with zero skew, and at the time of writing
+all twelve do. `validateTopology` gains this as an assertion.
+
+Symmetry is necessary, not sufficient: it cannot catch a rule that is
+symmetrically wrong — one claiming the same incorrect band on both sides. Region
+extent still needs review against anatomy, which is why the derivation script is
+committed and re-runnable rather than its output being taken on trust.
+
+**Known tuning item.** The first derivation gives `nasal_ala` 86 vertices, which
+is anatomically too many — the alae are small, and that threshold is claiming the
+whole lower nose including the tip and columella. Either the bounds tighten or
+the region is renamed to the wider structure it is actually capturing. This must
+be settled during implementation; it is recorded here so the count is reviewed
+rather than inherited. `orbital_rim` at 58 warrants the same check.
 
 ## Algorithm changes in `postprocess.js`
 
@@ -545,16 +569,20 @@ natural-articulation test guards the false-positive direction; nothing yet
 confirms the true-positive direction. Until real lip-sync fixtures exist, treat
 the separation as designed-for rather than measured.
 
-**Topology sourcing is an open blocker, not just a caution.** MediaPipe's
-published constants cover 136 of 468 vertices and supply neither rigid alignment
-anchor, so six of the twelve regions have no source yet. This blocks a working
-`mediapipe-468` adapter, though not the taxonomy, the postprocess changes, or any
-test that uses a synthetic topology — those can all be built and verified against
-a procedurally generated adapter while the real map is outstanding.
+**Topology sourcing is resolved but not yet verified in detail.** MediaPipe's
+published constants cover only 136 of 468 vertices and supply neither rigid
+anchor, so six regions are derived geometrically from the committed canonical
+model. All twelve populate with zero left/right skew, which confirms the approach
+works.
 
-If an index map is transcribed incorrectly, the regions measure the wrong
-landmarks and the failure is silent in normal operation. `validateTopology`
-catches structural errors — under-population, collisions, out-of-range — but
-cannot catch a plausible-looking but wrong assignment. That is why the six
-unsourced regions need a reproducible geometric derivation from canonical
-coordinates rather than a recalled list, and why the adapter is sequenced last.
+What remains is that a wrong index assignment fails *silently* in normal
+operation. `validateTopology` catches structural errors — under-population,
+collisions, out-of-range, asymmetry — but cannot catch an assignment that is
+plausible, symmetric, and still wrong. The known example is already recorded:
+`nasal_ala` currently claims 86 vertices, far more than the alae occupy. Region
+extents must be reviewed against anatomy during implementation rather than
+trusted because the structural checks pass.
+
+The adapter is still sequenced last. The taxonomy, the postprocess changes, and
+every test can be built and verified against a synthetic topology, so none of
+them wait on the index map being final.
