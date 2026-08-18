@@ -238,6 +238,7 @@ const {
   facePoints,
   framesWithUnstableAnchor,
   movingFrames,
+  hingeFrames,
 } = require('./helpers/synthetic-face-topology');
 const { FACIAL_REGIONS } = require(
   '../../src/layers/layer-06-manipulation-analysis/layer-06b-facial-mapping-consistency/regions'
@@ -440,6 +441,42 @@ test('a completely static face reports no regions at all', () => {
       `${region.id} was emitted for a completely static face`
     );
   }
+});
+
+// Bone shape is invariant; only its pose may vary. Fitting that pose away is
+// not cosmetic -- a large smooth rotation inflates the first-difference term
+// and dilutes any genuine shape change underneath it. Removing the hinge lets
+// that change dominate the ratio and be seen.
+//
+// Both regions get identical treatment here. The only difference is that
+// mandible_jawline is ARTICULATED and so gets the local fit.
+test('local alignment reveals shape change a hinge would otherwise mask', () => {
+  const topology = buildSyntheticTopology();
+  const regions = regionsOf(
+    hingeFrames(topology, ['mandible_jawline', 'cheek_malar']),
+    topology
+  );
+
+  assert.ok(
+    regions.mandible_jawline < regions.cheek_malar,
+    `articulated ${regions.mandible_jawline} should be more sensitive than deformable ${regions.cheek_malar}`
+  );
+});
+
+// A jaw that simply opens is doing what jaws do. It must not be scored as an
+// anomaly for it.
+test('a pure hinge does not make the jaw look anomalous', () => {
+  const topology = buildSyntheticTopology();
+  const regions = regionsOf(
+    hingeFrames(topology, ['mandible_jawline'], { jitter: 0 }),
+    topology
+  );
+
+  const score = regions.mandible_jawline;
+  assert.ok(
+    score === undefined || score > 0.5,
+    `pure hinge motion scored ${score}; opening a jaw is not an anomaly`
+  );
 });
 
 test('region scalars are absent entirely when no topology is supplied', () => {

@@ -168,9 +168,52 @@ function movingFrames(
   });
 }
 
+// Rotates whole regions about their own centroids -- a hinge, which is what a
+// mandible does -- while adding a small sign-alternating shape jitter on top.
+//
+// This is the case local alignment exists for. The rotation is large and smooth,
+// so it inflates the first-difference term; without removing it, the jerky
+// shape change underneath is diluted in the ratio and reads as consistent. An
+// articulated region gets its rotation fitted away, so the jitter dominates and
+// is seen. The same signal in a deformable region stays masked.
+function hingeFrames(
+  topology,
+  regionIds,
+  { frameCount = 20, rotation = 0.25, jitter = 0.004 } = {}
+) {
+  return Array.from({ length: frameCount }, (_, frame) => {
+    const angle = Math.sin((frame / frameCount) * Math.PI * 2) * rotation;
+    const sign = frame % 2 === 0 ? 1 : -1;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+
+    const base = facePoints(topology);
+    const out = base.slice();
+
+    for (const id of regionIds) {
+      const indices = topology.regions[id];
+      const points = indices.map((index) => base[index]);
+      const cx = points.reduce((sum, p) => sum + p.x, 0) / points.length;
+      const cy = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+
+      for (const index of indices) {
+        const dx = base[index].x - cx;
+        const dy = base[index].y - cy;
+        out[index] = {
+          x: cx + dx * cos - dy * sin + sign * jitter * wobble(index, 0),
+          y: cy + dx * sin + dy * cos + sign * jitter * wobble(index + 11, 0),
+        };
+      }
+    }
+
+    return out;
+  });
+}
+
 module.exports = {
   buildSyntheticTopology,
   movingFrames,
+  hingeFrames,
   indicesFor,
   rigidIndices,
   facePoints,
