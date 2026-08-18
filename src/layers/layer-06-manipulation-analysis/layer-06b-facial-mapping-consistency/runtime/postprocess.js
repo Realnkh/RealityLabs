@@ -1,11 +1,11 @@
 (function exposeFacialMappingPostprocess(root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
   } else {
     root.FacialMappingPostprocess = Object.freeze(api);
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function createApi() {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function createApi(root) {
   // This module is the privacy boundary for Layer 6B. A landmark tracker
   // produces per-frame coordinates, which are biometric: a mean face shape is
   // a template, and a landmark sequence identifies a person. Those must not
@@ -24,6 +24,25 @@
 
   const MIN_LANDMARKS = 3;
   const MIN_FRAMES = 2;
+
+  // Resolved by require under Node and off the global under a script tag,
+  // matching how this module itself loads. The taxonomy is data only.
+  const regionsApi =
+    typeof require === 'function' ? require('../regions') : root.FacialRegions;
+
+  // Provisional and uncalibrated, both of them.
+  //
+  // The rigid fit is scored on a tighter scale than the 0.08 default because
+  // bone should be roughly twice as stable as the face average. The floor then
+  // says the rigid landmarks must agree with themselves to within an RMS
+  // residual of 0.04 normalised units.
+  //
+  // The failure directions are asymmetric: too permissive a floor measures
+  // regions against a corrupted reference frame and risks false positives,
+  // while too strict a floor merely abstains. Tighten this rather than loosen
+  // it if it proves wrong.
+  const RIGID_RESIDUAL_SCALE = 0.04;
+  const MIN_ALIGNMENT_QUALITY = 0.5;
 
   function clamp01(value) {
     if (!Number.isFinite(value)) return null;
@@ -54,6 +73,62 @@
     if (!(norm > 1e-9)) return null;
 
     return centered.map((point) => ({ x: point.x / norm, y: point.y / norm }));
+  }
+
+  // Normalises every point using only the subset's centroid and scale.
+  //
+  // The whole-face fit includes lips, brows and cheeks -- tissue that is
+  // supposed to move -- so an ordinary expression change drags the reference
+  // frame itself, and every region then reads as displaced relative to a frame
+  // that shifted underneath it. Anchoring on bone keeps the frame still while
+  // expression varies.
+  function centerAndScaleOn(points, indices) {
+    const subset = indices.map((index) => points[index]).filter(Boolean);
+    if (subset.length < MIN_LANDMARKS) return null;
+
+    let cx = 0;
+    let cy = 0;
+    for (const point of subset) {
+      cx += point.x;
+      cy += point.y;
+    }
+    cx /= subset.length;
+    cy /= subset.length;
+
+    let sumSquares = 0;
+    for (const point of subset) {
+      sumSquares += (point.x - cx) ** 2 + (point.y - cy) ** 2;
+    }
+    const norm = Math.sqrt(sumSquares / subset.length);
+    if (!(norm > 1e-9)) return null;
+
+    return points.map((point) =>
+      point ? { x: (point.x - cx) / norm, y: (point.y - cy) / norm } : null
+    );
+  }
+
+  // Rotation angle fitted on a subset, applied to every point. Same reason as
+  // above: the anchor decides the frame, and the tissue being measured must not
+  // get a vote in where that frame sits.
+  function rotateOntoUsing(from, to, indices) {
+    const using = indices || from.map((_, index) => index);
+    let crossSum = 0;
+    let dotSum = 0;
+
+    for (const index of using) {
+      const a = from[index];
+      const b = to[index];
+      if (!a || !b) continue;
+      crossSum += a.x * b.y - a.y * b.x;
+      dotSum += a.x * b.x + a.y * b.y;
+    }
+
+    const theta = Math.atan2(crossSum, dotSum);
+    const cos = Math.cos(theta);
+    const sin = Math.sin(theta);
+    return from.map((point) =>
+      point ? { x: point.x * cos - point.y * sin, y: point.x * sin + point.y * cos } : null
+    );
   }
 
   // Optimal 2D rotation carrying `from` onto `to`.
@@ -107,18 +182,46 @@
   // inconsistent with it. Each shape is rotated onto the reference first, and
   // the mean is refined a couple of times so the result does not depend on
   // which frame happened to be first.
-  function procrustesMean(shapes, iterations = 2) {
+  //
+  // `indices`, when given, restricts which landmarks the fit is computed from
+  // while still transforming all of them.
+  function procrustesMean(shapes, iterations = 2, indices = null) {
     let reference = shapes[0];
     let aligned = shapes;
 
     for (let pass = 0; pass < iterations; pass += 1) {
-      aligned = shapes.map((shape) => rotateOnto(shape, reference));
+      aligned = shapes.map((shape) => rotateOntoUsing(shape, reference, indices));
       const next = averageShape(aligned);
-      const prepared = centerAndScale(next);
+      const prepared = indices ? centerAndScaleOn(next, indices) : centerAndScale(next);
       reference = prepared ?? next;
     }
 
     return { mean: reference, aligned };
+  }
+
+  // Every landmark the taxonomy marks rigid. Returns null when the topology
+  // supplies too few for a fit, which the caller turns into an abstention: a
+  // missing anchor and an untrusted anchor deserve the same answer.
+  function rigidIndicesFor(topology) {
+    if (!topology || !topology.regions) return null;
+
+    const indices = regionsApi.FACIAL_REGIONS.filter(
+      (region) => region.rigidity === regionsApi.RIGIDITY_CLASS.RIGID
+    ).flatMap((region) => topology.regions[region.id] || []);
+
+    return indices.length >= MIN_LANDMARKS ? indices : null;
+  }
+
+  // RMS distance between two shapes over a chosen subset of landmarks.
+  function subsetResidual(shape, reference, indices) {
+    const a = [];
+    const b = [];
+    for (const index of indices) {
+      if (!shape[index] || !reference[index]) continue;
+      a.push(shape[index]);
+      b.push(reference[index]);
+    }
+    return a.length === 0 ? null : rmsDistance(a, b);
   }
 
   function boundsOf(points) {
@@ -214,15 +317,29 @@
     const landmarkCount = Math.min(...frames.map((f) => f.landmarks.length));
     const truncated = frames.map((frame) => frame.landmarks.slice(0, landmarkCount));
 
+    // Landmarks the anchor is fitted on. Null means no topology was supplied,
+    // in which case the whole-face fit is used exactly as before.
+    const anchor = options.rigidIndices || null;
+
     const normalized = [];
     for (const shape of truncated) {
-      const prepared = centerAndScale(shape);
+      const prepared = anchor ? centerAndScaleOn(shape, anchor) : centerAndScale(shape);
       if (prepared) normalized.push(prepared);
     }
     if (normalized.length < MIN_FRAMES) return null;
 
-    const { mean, aligned } = procrustesMean(normalized);
-    const residuals = aligned.map((shape) => rmsDistance(shape, mean));
+    // Named meanShape, not mean: the mean() helper is used below and a
+    // destructured `mean` would shadow it.
+    const { mean: meanShape, aligned } = procrustesMean(normalized, 2, anchor);
+    const residuals = aligned.map((shape) => rmsDistance(shape, meanShape));
+
+    // How far the anchor disagrees with itself, averaged over every frame
+    // rather than sampled from one. If the landmarks we anchored on do not
+    // agree with each other, the reference frame is not trustworthy and no
+    // region measured against it means anything.
+    const rigidResidual = anchor
+      ? mean(aligned.map((shape) => subsetResidual(shape, meanShape, anchor)))
+      : null;
 
     // Topology: how far each frame sits from the track's own mean shape.
     const meanResidual =
@@ -280,7 +397,17 @@
         temporal: consistencyFrom(meanStep, options.residualScale),
         contour: clamp01(1 - spacingCv),
         trackContinuity: expectedFrames ? clamp01(frames.length / expectedFrames) : null,
-        poseQuality: consistencyFrom(meanResidual, options.residualScale * 2),
+        // Follows the anchor when there is one. What this claims to measure is
+        // how well pose was compensated, which is a statement about the
+        // reference frame rather than about how much expression varied.
+        poseQuality: consistencyFrom(
+          rigidResidual === null ? meanResidual : rigidResidual,
+          options.residualScale * 2
+        ),
+        alignment:
+          rigidResidual === null
+            ? null
+            : consistencyFrom(rigidResidual, RIGID_RESIDUAL_SCALE),
         occlusion: meanVisibility,
       },
     };
@@ -333,9 +460,20 @@
       return insufficient({ ...base, reason: 'No face tracks were supplied.' });
     }
 
+    // A topology that cannot supply an anchor is worse than no topology at all:
+    // it promises region measurement and cannot deliver a frame to measure
+    // against. A missing anchor and an untrusted one get the same answer.
+    const rigidIndices = rigidIndicesFor(topology);
+    if (topology && !rigidIndices) {
+      return insufficient({
+        ...base,
+        reason: 'The topology supplied fewer rigid landmarks than an alignment needs.',
+      });
+    }
+
     const summarized = tracks
       .slice(0, 16)
-      .map((track) => summarizeTrack(track, { residualScale, topology }))
+      .map((track) => summarizeTrack(track, { residualScale, topology, rigidIndices }))
       .filter(Boolean);
 
     if (summarized.length === 0) {
@@ -354,6 +492,23 @@
       poseCompensationQuality: round(mean(summarized.map((s) => s.scalars.poseQuality))),
       occlusionRobustness: round(mean(summarized.map((s) => s.scalars.occlusion))),
     };
+
+    if (rigidIndices) {
+      const alignmentQuality = mean(summarized.map((s) => s.scalars.alignment));
+
+      // Abstain rather than measure against a frame we do not trust. Occlusion,
+      // a lost tracker, and an edited anchor all land here, and all three are
+      // reasons to say nothing rather than to report twelve anomalies.
+      if (alignmentQuality === null || alignmentQuality < MIN_ALIGNMENT_QUALITY) {
+        return insufficient({
+          ...base,
+          reason:
+            'The rigid landmarks did not agree with themselves, so the reference frame is untrusted.',
+        });
+      }
+
+      metrics.alignmentQuality = round(alignmentQuality);
+    }
 
     // Sufficiency reflects how much usable geometry there was, not how anomalous
     // it looked: a short, half-occluded, poorly tracked face cannot support a

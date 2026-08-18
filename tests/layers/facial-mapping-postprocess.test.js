@@ -233,7 +233,11 @@ test('geometry helpers behave', () => {
   assert.equal(consistencyFrom(Number.NaN, 0.08), null);
 });
 
-const { buildSyntheticTopology } = require('./helpers/synthetic-face-topology');
+const {
+  buildSyntheticTopology,
+  facePoints,
+  framesWithUnstableAnchor,
+} = require('./helpers/synthetic-face-topology');
 
 // A ring carrying every landmark, with one enlarged angular gap. Points sit on
 // a circle so the shape has real 2D extent and the Procrustes fit stays well
@@ -297,5 +301,77 @@ test('without a topology, contour continuity says it used raw index order', () =
   assert.ok(
     result.limitations.some((limitation) => limitation.toLowerCase().includes('index order')),
     `expected an index-order limitation, got ${JSON.stringify(result.limitations)}`
+  );
+});
+
+test('a stable rigid set yields high alignment quality', () => {
+  const topology = buildSyntheticTopology();
+  const shape = facePoints(topology);
+  const result = postprocessFacialMappingOutputs({
+    tracks: [track([shape, shape, shape])],
+    frameFingerprint: FINGERPRINT,
+    topology,
+  });
+  assert.ok(
+    result.metrics.alignmentQuality > 0.9,
+    `stable anchor scored ${result.metrics.alignmentQuality}`
+  );
+});
+
+// The failure this guards: if the anchor is untrusted and we measure anyway,
+// every region reads as displaced relative to a frame that moved underneath it.
+// Twelve false anomalies is a far worse answer than saying nothing.
+test('an unstable rigid set abstains rather than reporting regions', () => {
+  const topology = buildSyntheticTopology();
+  const result = postprocessFacialMappingOutputs({
+    tracks: [track(framesWithUnstableAnchor(topology))],
+    frameFingerprint: FINGERPRINT,
+    topology,
+  });
+  assert.equal(result.status, 'insufficient');
+  assert.equal(result.metrics.regions, undefined);
+  assert.equal(result.confidence, null);
+});
+
+test('a rigid set below MIN_LANDMARKS abstains', () => {
+  const topology = buildSyntheticTopology();
+  const shape = facePoints(topology);
+  topology.regions.nasion_bridge = [];
+  topology.regions.orbital_rim = [topology.regions.orbital_rim[0]];
+
+  const result = postprocessFacialMappingOutputs({
+    tracks: [track([shape, shape, shape])],
+    frameFingerprint: FINGERPRINT,
+    topology,
+  });
+  assert.equal(result.status, 'insufficient');
+  assert.equal(result.metrics.regions, undefined);
+});
+
+// poseQuality claims to say how well pose was compensated. That is a statement
+// about the anchor, not about how much the subject's expression varied, so it
+// must follow the rigid fit rather than the whole-face one.
+test('poseQuality follows the rigid fit, not overall expression', () => {
+  const topology = buildSyntheticTopology();
+
+  const expressive = Array.from({ length: 4 }, (_, frame) =>
+    facePoints(topology, { perturb: 'lip_vermilion', amount: 0.012, frame })
+  );
+  // Small enough that the anchor still clears MIN_ALIGNMENT_QUALITY. A larger
+  // wobble abstains outright, which is correct behaviour but leaves no
+  // poseQuality to compare -- that path is covered by the abstention test above.
+  const shakyAnchor = framesWithUnstableAnchor(topology, 4, 0.002);
+
+  const poseOf = (frames) =>
+    postprocessFacialMappingOutputs({
+      tracks: [track(frames)],
+      frameFingerprint: FINGERPRINT,
+      topology,
+    }).metrics.poseCompensationQuality;
+
+  assert.ok(poseOf(expressive) > 0.9, `expression lowered poseQuality to ${poseOf(expressive)}`);
+  assert.ok(
+    poseOf(shakyAnchor) < poseOf(expressive),
+    `a shaky anchor must lower poseQuality: ${poseOf(shakyAnchor)} vs ${poseOf(expressive)}`
   );
 });

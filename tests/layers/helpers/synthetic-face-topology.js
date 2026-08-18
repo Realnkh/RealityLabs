@@ -52,4 +52,81 @@ function rigidIndices(topology) {
   );
 }
 
-module.exports = { buildSyntheticTopology, indicesFor, rigidIndices, PER_REGION, CONTOUR_RUNS };
+// Where each region's points sit, as [centreX, centreY, spreadX, spreadY]. The
+// numbers are loosely anatomical but their real job is conditioning: the two
+// rigid regions must span a decent 2D area or the similarity fit anchored on
+// them is ill-posed. nasion_bridge is a tall narrow ellipse on the midline and
+// orbital_rim a wide flat one, so together they cover both axes.
+const LAYOUT = {
+  nasion_bridge: [0.5, 0.44, 0.012, 0.075],
+  orbital_rim: [0.5, 0.4, 0.17, 0.04],
+  mandible_jawline: [0.5, 0.66, 0.15, 0.06],
+  chin_mentum: [0.5, 0.74, 0.04, 0.02],
+  forehead_frontalis: [0.5, 0.24, 0.11, 0.03],
+  brow_ridge: [0.5, 0.33, 0.14, 0.02],
+  eyelid_aperture: [0.5, 0.4, 0.12, 0.025],
+  nasal_ala: [0.5, 0.52, 0.045, 0.018],
+  cheek_malar: [0.5, 0.52, 0.165, 0.045],
+  nasolabial_fold: [0.5, 0.56, 0.09, 0.035],
+  lip_vermilion: [0.5, 0.62, 0.07, 0.025],
+  oral_commissure: [0.5, 0.62, 0.095, 0.012],
+};
+
+// Deterministic in [-1, 1]. Tests must not use Math.random: a fixture that
+// changes between runs turns a real regression into a flake.
+function wobble(index, frame) {
+  return Math.sin(index * 12.9898 + frame * 78.233);
+}
+
+// One frame of a synthetic face.
+//
+// `perturb` names a region whose points get non-rigid jitter of `amount`, which
+// is what makes a region-limited change testable. The jitter is per-point and
+// per-frame, so it is not a rigid transform and Procrustes cannot absorb it.
+function facePoints(topology, { perturb = null, amount = 0, frame = 0 } = {}) {
+  const points = new Array(topology.landmarkCount);
+  const perturbed = perturb ? new Set(topology.regions[perturb]) : null;
+
+  for (const [id, [cx, cy, spreadX, spreadY]] of Object.entries(LAYOUT)) {
+    const indices = topology.regions[id];
+    indices.forEach((index, k) => {
+      const angle = (k / indices.length) * Math.PI * 2;
+      let x = cx + spreadX * Math.cos(angle);
+      let y = cy + spreadY * Math.sin(angle);
+      if (perturbed && perturbed.has(index)) {
+        x += wobble(index, frame) * amount;
+        y += wobble(index + 7, frame) * amount;
+      }
+      points[index] = { x, y };
+    });
+  }
+
+  return points;
+}
+
+// Jitters the rigid anchor itself, which must make the provider abstain rather
+// than report every other region as anomalous.
+function framesWithUnstableAnchor(topology, frameCount = 4, amount = 0.015) {
+  return Array.from({ length: frameCount }, (_, frame) => {
+    const points = facePoints(topology);
+    for (const index of rigidIndices(topology)) {
+      points[index] = {
+        x: points[index].x + wobble(index, frame) * amount,
+        y: points[index].y + wobble(index + 3, frame) * amount,
+      };
+    }
+    return points;
+  });
+}
+
+module.exports = {
+  buildSyntheticTopology,
+  indicesFor,
+  rigidIndices,
+  facePoints,
+  framesWithUnstableAnchor,
+  wobble,
+  LAYOUT,
+  PER_REGION,
+  CONTOUR_RUNS,
+};
