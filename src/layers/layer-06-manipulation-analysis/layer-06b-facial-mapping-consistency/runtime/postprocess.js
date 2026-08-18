@@ -158,6 +158,53 @@
     );
   }
 
+  // Spacing variance, accumulated only between landmarks that are genuinely
+  // adjacent.
+  //
+  // Walking the landmark array in raw index order is wrong: in every standard
+  // topology, consecutive indices are neighbours only *within* a contour run. A
+  // jump from the end of the jaw to the start of a brow is a large distance
+  // that means nothing anatomically, and folding it into the variance dilutes
+  // the signal this metric exists to carry. Measured on a synthetic ring, one
+  // such cross-run gap dropped continuity from 1.00 to 0.38.
+  function spacingCoefficient(shapes, runs) {
+    let sum = 0;
+    let squares = 0;
+    let count = 0;
+
+    for (const shape of shapes) {
+      for (const indices of runs) {
+        for (let i = 1; i < indices.length; i += 1) {
+          const a = shape[indices[i - 1]];
+          const b = shape[indices[i]];
+          // A run may name an index this track does not carry.
+          if (!a || !b) continue;
+          const d = Math.hypot(b.x - a.x, b.y - a.y);
+          sum += d;
+          squares += d * d;
+          count += 1;
+        }
+      }
+    }
+
+    if (count === 0) return 0;
+    const spacingMean = sum / count;
+    const variance = Math.max(0, squares / count - spacingMean * spacingMean);
+    return spacingMean > 1e-9 ? Math.sqrt(variance) / spacingMean : 0;
+  }
+
+  // Without a topology there is no way to know which landmarks are adjacent, so
+  // the whole array is treated as one run. That reproduces the previous
+  // behaviour exactly, and the caller records a limitation saying so rather
+  // than letting the weaker measurement pass as the stronger one.
+  function runsFor(topology, landmarkCount) {
+    const runs = topology && topology.runs ? Object.values(topology.runs) : null;
+    if (!runs || runs.length === 0) {
+      return [Array.from({ length: landmarkCount }, (_, i) => i)];
+    }
+    return runs;
+  }
+
   // Reduces one track to a summary plus scalars. Landmarks, the mean shape, and
   // every aligned shape are local to this function and never returned.
   function summarizeTrack(track, options) {
@@ -190,23 +237,12 @@
     const meanStep = normalized.length > 1 ? stepSum / (normalized.length - 1) : 0;
 
     // Contour continuity: variability of adjacent-landmark spacing, which
-    // breaks when a splice boundary cuts through the face outline.
-    let spacingSum = 0;
-    let spacingSquares = 0;
-    let spacingCount = 0;
-    for (const shape of normalized) {
-      for (let i = 1; i < shape.length; i += 1) {
-        const d = Math.hypot(shape[i].x - shape[i - 1].x, shape[i].y - shape[i - 1].y);
-        spacingSum += d;
-        spacingSquares += d * d;
-        spacingCount += 1;
-      }
-    }
-    const spacingMean = spacingCount ? spacingSum / spacingCount : 0;
-    const spacingVariance = spacingCount
-      ? Math.max(0, spacingSquares / spacingCount - spacingMean * spacingMean)
-      : 0;
-    const spacingCv = spacingMean > 1e-9 ? Math.sqrt(spacingVariance) / spacingMean : 0;
+    // breaks when a splice boundary cuts through the face outline. Measured
+    // within contour runs, so only genuinely adjacent landmarks contribute.
+    const spacingCv = spacingCoefficient(
+      normalized,
+      runsFor(options.topology, landmarkCount)
+    );
 
     const expectedFrames = Math.max(
       frames.length,
@@ -281,6 +317,11 @@
     model = { name: 'transpaency-facial-mapping', version: 'unversioned' },
     temporalWindow,
     thresholds = {},
+    // The landmark topology, injected rather than imported. No postprocess
+    // module in this repository requires a sibling: these files load by script
+    // tag as well as by require, so an import would break the renderer path.
+    // Absent is legal and leaves behaviour unchanged.
+    topology = null,
   }) {
     const anomalyThreshold = thresholds.anomaly ?? 0.7;
     const sufficiencyThreshold = thresholds.sufficiency ?? 0.5;
@@ -294,7 +335,7 @@
 
     const summarized = tracks
       .slice(0, 16)
-      .map((track) => summarizeTrack(track, { residualScale }))
+      .map((track) => summarizeTrack(track, { residualScale, topology }))
       .filter(Boolean);
 
     if (summarized.length === 0) {
@@ -329,6 +370,15 @@
       'Expression, pose change, occlusion, and compression can disturb landmark geometry.',
       'Consistent geometry does not establish authenticity, identity, or liveness.',
     ];
+
+    // Say plainly that the weaker measurement was taken. Without a topology,
+    // spacing includes distances between landmarks that are not adjacent, so
+    // the number is noisier than it looks.
+    if (!topology) {
+      limitations.push(
+        'No landmark topology was supplied, so contour spacing was computed over raw index order and may include distances between landmarks that are not adjacent.'
+      );
+    }
 
     if (sufficiency === null || sufficiency < sufficiencyThreshold) {
       const result = insufficient({

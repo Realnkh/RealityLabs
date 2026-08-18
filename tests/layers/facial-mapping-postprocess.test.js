@@ -232,3 +232,70 @@ test('geometry helpers behave', () => {
   assert.ok(consistencyFrom(0.08, 0.08) - 0.5 < 1e-9);
   assert.equal(consistencyFrom(Number.NaN, 0.08), null);
 });
+
+const { buildSyntheticTopology } = require('./helpers/synthetic-face-topology');
+
+// A ring carrying every landmark, with one enlarged angular gap. Points sit on
+// a circle so the shape has real 2D extent and the Procrustes fit stays well
+// conditioned; a collinear shape would degenerate.
+//
+// `gapAfter` is an array position. Everything past it rotates further round the
+// ring, which widens exactly one adjacent-landmark spacing and leaves the rest
+// untouched.
+function ringWithGap(count, gapAfter, gapAngle) {
+  return Array.from({ length: count }, (_, i) => {
+    const extra = gapAfter >= 0 && i > gapAfter ? gapAngle : 0;
+    const angle = (i / count) * Math.PI * 2 + extra;
+    return { x: 0.5 + 0.15 * Math.cos(angle), y: 0.5 + 0.15 * Math.sin(angle) };
+  });
+}
+
+function contourOf(landmarks, topology) {
+  return postprocessFacialMappingOutputs({
+    tracks: [track([landmarks, landmarks, landmarks])],
+    frameFingerprint: FINGERPRINT,
+    topology,
+  }).metrics.contourContinuity;
+}
+
+// In the synthetic topology, brow_left ends at index 32 and brow_right starts
+// at 33. They are adjacent in array order and in different runs, which is
+// precisely the case the old index-order walk got wrong.
+const ACROSS_RUN_BOUNDARY = 32;
+const WITHIN_A_RUN = 0; // inside nose_bridge, indices 0..5
+
+test('a gap between two runs does not enter spacing variance', () => {
+  const topology = buildSyntheticTopology();
+  const n = topology.landmarkCount;
+
+  const flat = contourOf(ringWithGap(n, -1, 0), topology);
+  const gapped = contourOf(ringWithGap(n, ACROSS_RUN_BOUNDARY, 0.5), topology);
+
+  assert.equal(
+    gapped,
+    flat,
+    'a gap across a run boundary must not change contour continuity'
+  );
+});
+
+test('a gap inside a run does change spacing variance', () => {
+  const topology = buildSyntheticTopology();
+  const n = topology.landmarkCount;
+
+  const flat = contourOf(ringWithGap(n, -1, 0), topology);
+  const gapped = contourOf(ringWithGap(n, WITHIN_A_RUN, 0.5), topology);
+
+  assert.ok(gapped < flat, `a gap within a run must lower continuity: ${gapped} vs ${flat}`);
+});
+
+test('without a topology, contour continuity says it used raw index order', () => {
+  const shape = ringWithGap(24, -1, 0);
+  const result = postprocessFacialMappingOutputs({
+    tracks: [track([shape, shape])],
+    frameFingerprint: FINGERPRINT,
+  });
+  assert.ok(
+    result.limitations.some((limitation) => limitation.toLowerCase().includes('index order')),
+    `expected an index-order limitation, got ${JSON.stringify(result.limitations)}`
+  );
+});
