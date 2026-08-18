@@ -91,6 +91,11 @@
       'orbicularis oculi palpebral, levator palpebrae',
       ['eye_ring_left', 'eye_ring_right']
     ),
+    // The mobile lower nose, not only the wings: alar rim, base, columella and
+    // tip cartilage all move together under nasalis and LLSAN, and a landmark
+    // mesh does not separate them cleanly. Named for the alae because that is
+    // the part that carries the motion, but a reader should expect the lower
+    // nose rather than two nostril wings.
     region('nasal_ala', DEFORMABLE, true, 'nasalis, levator labii superioris alaeque nasi', [
       'nose_base',
     ]),
