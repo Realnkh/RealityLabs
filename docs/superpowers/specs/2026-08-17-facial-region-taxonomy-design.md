@@ -268,7 +268,13 @@ interior tesselation and scalp, which no region claims by design.
 to which side of the midline a vertex falls on, so a rule catching arbitrary
 vertices would almost certainly produce unequal left and right counts. Every
 bilateral region must therefore derive with zero skew, and at the time of writing
-all twelve do. `validateTopology` gains this as an assertion.
+all twelve do.
+
+This check belongs to the derivation, **not** to `validateTopology`. The adapter
+carries indices and no coordinates, so it cannot tell which side of the midline
+an index falls on; only the derivation, which has the canonical model open, can.
+`validateTopology` keeps the structural checks — population, collisions, range —
+and the symmetry assertion lives in the derivation's own test.
 
 Symmetry is necessary, not sufficient: it cannot catch a rule that is
 symmetrically wrong — one claiming the same incorrect band on both sides. Region
