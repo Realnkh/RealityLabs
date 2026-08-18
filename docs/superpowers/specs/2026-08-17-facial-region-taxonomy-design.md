@@ -135,11 +135,17 @@ Three frozen exports. No landmark indices, no thresholds.
 ### `FACIAL_REGIONS`
 
 Twelve entries. Each carries `{ id, rigidity, bilateral, muscleDrive, contourRuns }`.
-`muscleDrive` documents the anatomical basis and is not consumed by the
-algorithm. `contourRuns` is always an **array** of run ids — empty where the
-region is not a contour, one entry for a midline contour, two for a bilateral
-one. It is an array rather than a nullable string so that bilateral regions do
-not need a special case at the call site.
+
+`rigidity` and `contourRuns` are consumed by the algorithm. `muscleDrive` and
+`bilateral` are **documentation only** and are read by nothing — they record the
+anatomical basis for the grouping so that a later reader can tell whether a
+proposed change respects it. `bilateral` in particular is not a left/right
+asymmetry check; that would be a different measurement and is not in scope.
+
+`contourRuns` is always an **array** of run ids — empty where the region is not a
+contour, one entry for a midline contour, two for a bilateral one. It is an array
+rather than a nullable string so that bilateral regions do not need a special
+case at the call site.
 
 | `id` | `rigidity` | `bilateral` | `muscleDrive` | `contourRuns` |
 | --- | --- | --- | --- | --- |
@@ -215,10 +221,30 @@ and `contour`.
 
 New behaviour:
 
-**1. Align on the rigid set only.** The generalized Procrustes fit is computed
-over the union of `nasion_bridge` and `orbital_rim` landmarks. The resulting
-per-frame similarity transform is the reference frame. All other regions are
+**0. Two fits, not one.** The existing whole-face generalized Procrustes fit is
+**retained**, because `topology`, `temporal`, and `contour` are computed from it
+and must keep their current meaning for Layer 10. A **second** fit over the rigid
+set is added, and it is that fit — not the whole-face one — that provides the
+reference frame for all per-region work. Two Procrustes fits over a few hundred
+points across a short window is negligible cost in the renderer.
+
+One existing scalar does change basis. `poseQuality` is currently
+`consistencyFrom(meanResidual, residualScale * 2)`, derived from the whole-face
+fit. It is re-derived from the **rigid** fit residual instead, because what it
+claims to measure — how well pose was compensated — is precisely a statement
+about the anchor, not about how much the subject's expression varied. This is a
+correction to an existing scalar, and it is called out here so it is not mistaken
+for an incidental side effect.
+
+**1. Align on the rigid set only.** The second fit is computed over the union of
+`nasion_bridge` and `orbital_rim` landmarks. The resulting per-frame similarity
+transform is the reference frame for every per-region measurement. Regions are
 transformed by it and are never re-fit globally.
+
+If the rigid set yields fewer than `MIN_LANDMARKS` usable landmarks, the fit
+cannot be attempted at all. That returns the existing `insufficient` shape by the
+same path as step 3, with no region scalars — a missing anchor and an untrusted
+anchor are the same answer.
 
 **2. Emit `alignmentQuality`.** After the rigid fit, compute the RMS residual of
 the rigid landmarks against their own mean and map it through the existing
@@ -246,24 +272,59 @@ Both `MIN_ALIGNMENT_QUALITY` and `RIGID_RESIDUAL_SCALE` are provisional and
 uncalibrated. Both constants must be commented as such, and the provider's
 limitations must state that the floor is not empirically validated.
 
-**4. Per-region scalar.** For each region with at least `MIN_REGION_LANDMARKS`
-usable landmarks, compute the mean frame-to-frame RMS displacement of that
-region's landmarks after applying the rigid-frame transform and after removing
-the region's own centroid translation, then map it through `consistencyFrom`
-using the existing `options.residualScale`. Region scalars therefore stay on the
-same scale as the retained whole-face scalars and remain directly comparable to
-them.
+**4. Per-region scalar: trajectory smoothness, not displacement magnitude.**
 
-Removing the region centroid is deliberate: it isolates *shape churn* from gross
-region motion. Without it, a jaw that opens or a brow that raises would dominate
-the scalar and the measure would be an expression detector rather than a
-consistency check.
+The obvious per-region measure — mean frame-to-frame shape displacement — is
+wrong, and wrong in a way that would produce false positives on the most ordinary
+content there is. A person talking moves their lips a great deal between
+consecutive frames. A magnitude-based scalar would score `lip_vermilion` as
+inconsistent for every speaking subject in the corpus.
+
+What separates natural motion from generated motion is not how far the tissue
+moves but how *smoothly* it does so. Facial motion is muscle-driven, and muscle
+acting on tissue has inertia and damping, so natural trajectories are smooth: the
+second derivative stays small relative to the first. Generation that produces
+each frame independently — the lip-sync case — has no such mechanical constraint
+and yields a trajectory of comparable magnitude but higher jerk.
+
+The scalar is therefore a **roughness ratio**, which is scale-free with respect to
+how much the region actually moved:
+
+- `d1[i]` — RMS shape change of the region between frames `i-1` and `i`, computed
+  after applying the rigid-frame transform and after removing the region's own
+  centroid translation
+- `d2[i]` — RMS magnitude of the second difference of the region's shape over the
+  same frames, that is, the acceleration of shape
+- `roughness = mean(d2) / mean(d1)`
+- scalar = `consistencyFrom(roughness, SHAPE_ROUGHNESS_SCALE)`
+
+Removing the region centroid before differencing is deliberate: it isolates shape
+change from gross region motion, so a jaw that opens or a brow that raises does
+not dominate the measure.
+
+`SHAPE_ROUGHNESS_SCALE` is `0.5`, and unlike the other provisional constants this
+one has a derivation rather than a guess behind it. For a smoothly moving region
+sampled at video rates, second differences are much smaller than first
+differences and `roughness` sits well below 1. At the opposite extreme, if a
+region's shape were independently sampled each frame, first differences would
+have variance `2σ²` and second differences `6σ²`, putting `roughness` at
+`sqrt(3) ≈ 1.73`. A scale of `0.5` separates those two regimes near the middle of
+the useful range. The value remains provisional until fixtures exist.
+
+**Static regions abstain.** If `mean(d1)` falls below `MIN_REGION_MOTION`, set to
+`residualScale / 4`, the region did not move enough for the ratio to be
+meaningful — a near-zero denominator makes `roughness` numerically unstable — and
+the region is omitted from the map.
+
+A frozen region is of course itself a signal: a nasolabial fold that stays still
+while the mouth moves is exactly the decoupling 6F exists to detect. That is a
+coupling question, not a geometry-consistency question, and 6B abstaining here
+keeps it inside its declared competence rather than duplicating 6F's voice with a
+correlated one.
 
 One scalar per region, not two. A per-region within-frame topology residual was
 considered and rejected: over a 5-15 landmark region it mostly measures tracker
-noise. Frame-to-frame shape churn is where a region-limited edit shows, because a
-lip-sync model regenerates the mouth per frame independently and produces higher
-churn than natural articulation.
+noise.
 
 **5. Articulated regions get a second local alignment.** Before computing the
 scalar for `mandible_jawline` and `chin_mentum`, fit each region to itself across
@@ -273,15 +334,39 @@ removed and only jaw shape change survives into the scalar.
 **6. Contour continuity per run.** Spacing variance iterates `CONTOUR_RUNS`,
 accumulating distances only between consecutive entries *within* a run. Distances
 across run boundaries are never accumulated. The aggregate `contour` scalar keeps
-its existing name, meaning, and range, so nothing downstream changes shape.
+its existing name, range, and place in the result, so nothing downstream changes
+shape — but its *values* will differ, which is the entire point of the fix. It is
+the same quantity measured correctly, not an unchanged one.
 
 ### Absent is not zero
 
-A region with fewer than `MIN_REGION_LANDMARKS` usable landmarks is **omitted
-from the map entirely**. It is never emitted as `0` and never as `1`. Both would
-be read downstream as a measurement, and the repository rule is that a layer
-which cannot measure its quantity abstains rather than reporting a value.
+A region is **omitted from the map entirely** when it has fewer than
+`MIN_REGION_LANDMARKS` usable landmarks, or when its `mean(d1)` falls below
+`MIN_REGION_MOTION`. It is never emitted as `0` and never as `1`. Both would be
+read downstream as a measurement, and the repository rule is that a layer which
+cannot measure its quantity abstains rather than reporting a value.
 `MIN_REGION_LANDMARKS` is 3, matching the existing `MIN_LANDMARKS`.
+
+## Interaction with the 6D evaluability envelope
+
+Layer 6 derives the processing envelope from 6D and injects it into 6B, which
+reads it before classifying model status and returns
+`facial_mapping_analysis_out_of_processing_envelope` when `evaluable` is false.
+That gate is binary and applies to the whole provider. This design does not
+change it, and region scalars are never computed when the provider is outside the
+envelope.
+
+There is a real refinement available here that is **deliberately deferred**:
+envelope sensitivity is not uniform across regions. Heavy smoothing and
+aggressive grading destroy fine structure — `nasolabial_fold`, `eyelid_aperture`,
+`oral_commissure` — well before they affect a coarse one like `jaw_contour`. A
+per-region envelope would let coarse regions keep speaking after fine ones have
+gone blind, instead of the whole provider abstaining at once.
+
+That is not built here because it requires per-region envelope thresholds, and
+those cannot be chosen without fixtures. Recording it explicitly matters: the
+current binary gate is a known conservative simplification, not an oversight, and
+implementers should not invent per-region envelope logic on their own.
 
 ## What crosses the sanitization boundary
 
@@ -296,8 +381,12 @@ bounds, per-region mean shapes, region centroids, or the rigid-fit transform.
 Twelve clamped scalars are not a usable face template; any of the excluded items
 would move materially toward one.
 
-All existing whole-face scalars are retained unchanged, so Layer 10 and the
-receipt continue to work without modification.
+Every existing scalar keeps its name, range, and position in the result, so Layer
+10 and the receipt continue to work without modification. Two of them change
+value: `contour`, because the run fix is the point, and `poseQuality`, because it
+is re-derived from the rigid fit. `topology` and `temporal` keep both their
+meaning and their basis, since the whole-face fit they are computed from is
+retained.
 
 ### Validation in `model-result.js`
 
@@ -329,7 +418,10 @@ review, not to become twelve votes at fusion.
 **New — `tests/layers/facial-regions.test.js`**
 
 - every entry in `FACIAL_REGIONS` has a valid `rigidity` from `RIGIDITY_CLASS`
-- exactly two regions are `RIGID` and exactly two are `ARTICULATED`
+- at least two regions are `RIGID` and at least one is `ARTICULATED`, since a
+  similarity fit needs more than one anchor region and the articulated path needs
+  something to run on. The exact composition is already pinned by the stable-id
+  assertion below, so this checks the property rather than re-counting the table.
 - every id in every `contourRuns` array names a real entry in `CONTOUR_RUNS`
 - every entry in `CONTOUR_RUNS` is referenced by at least one region
 - region ids are unique and stable, checked against an explicit expected-id list
@@ -347,16 +439,28 @@ review, not to become twelve votes at fusion.
 
 - the existing privacy walk additionally rejects coordinate-shaped values nested
   under `metrics.regions`
-- rigid-only alignment beats whole-face alignment on a synthetic region-limited
-  edit: with a procedurally generated landmark sequence perturbed in one region
-  only, the affected region's scalar degrades while the others stay high, and the
-  whole-face scalar degrades less than the affected region's does
+- **a region-limited edit is localized.** On a procedurally generated landmark
+  sequence with high-jerk perturbation applied to one region only, that region's
+  scalar is materially below every unperturbed region's scalar. Asserting the
+  separation between affected and unaffected regions is the real claim; comparing
+  against the whole-face scalar is a weaker statement about an average.
+- **natural articulation does not read as anomalous.** A region given large but
+  smooth motion — a synthetic speaking mouth — keeps a high scalar. This is the
+  regression guard for the magnitude-versus-smoothness decision, and it must fail
+  if anyone reverts the scalar to a displacement magnitude.
 - spacing variance is unchanged when a large synthetic gap is introduced *between*
   two runs, and changes when the same gap is introduced *within* a run
 - `alignmentQuality` below the floor returns the `insufficient` shape and emits no
   `regions` map
+- a rigid set with fewer than `MIN_LANDMARKS` usable landmarks returns the
+  `insufficient` shape and emits no `regions` map
 - a region with fewer than `MIN_REGION_LANDMARKS` landmarks is absent from the map
   rather than present with a value
+- a region whose `mean(d1)` is below `MIN_REGION_MOTION` is absent from the map
+  rather than present with a value
+- `poseQuality` tracks the rigid fit: holding the rigid anchor stable while
+  varying expression leaves `poseQuality` high, whereas perturbing the anchor
+  lowers it
 
 **Extend — `tests/layers/facial-mapping-consistency.test.js`**
 
@@ -377,10 +481,24 @@ unconditionally because no landmark model is connected, so there is no live
 calibration to invalidate. Any future calibration must be performed against the
 region-aware outputs.
 
-**Provisional thresholds.** `MIN_ALIGNMENT_QUALITY` and the residual scales are
-uncalibrated. They must be commented as provisional and surfaced in the provider's
-limitations, following the precedent set by `quality.thresholdsValidated: false`
-in the passive-authenticity subsystem.
+**Provisional thresholds.** Four constants are introduced and none is calibrated:
+`MIN_ALIGNMENT_QUALITY` (`0.5`), `RIGID_RESIDUAL_SCALE` (`0.04`),
+`SHAPE_ROUGHNESS_SCALE` (`0.5`), and `MIN_REGION_MOTION` (`residualScale / 4`).
+`MIN_REGION_LANDMARKS` is `3`, matching the existing `MIN_LANDMARKS`, and is a
+structural minimum rather than a tuned threshold. All four must be commented as
+provisional and surfaced in the provider's limitations, following the precedent
+set by `quality.thresholdsValidated: false` in the passive-authenticity
+subsystem. `SHAPE_ROUGHNESS_SCALE` has a derivation behind it — the white-noise
+roughness limit of `sqrt(3)` — but a derivation is not a calibration.
+
+**The smoothness hypothesis is untested here.** The per-region scalar rests on the
+claim that frame-independent generation produces higher shape jerk than
+muscle-driven motion at comparable displacement. That is a physically motivated
+claim and it is the reason the scalar is a roughness ratio rather than a
+magnitude, but no fixture in this repository demonstrates it yet. The
+natural-articulation test guards the false-positive direction; nothing yet
+confirms the true-positive direction. Until real lip-sync fixtures exist, treat
+the separation as designed-for rather than measured.
 
 **Topology sourcing.** If the MediaPipe index map is transcribed incorrectly, the
 regions measure the wrong landmarks and the failure is silent in normal operation.
