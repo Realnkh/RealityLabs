@@ -203,15 +203,60 @@ which asserts:
 
 ### Sourcing the MediaPipe 468 index map
 
-The concrete index lists **must be derived from MediaPipe's published canonical
-contour constants** (`FACEMESH_FACE_OVAL`, `FACEMESH_LIPS`, `FACEMESH_LEFT_EYE`,
-`FACEMESH_RIGHT_EYE`, `FACEMESH_LEFT_EYEBROW`, `FACEMESH_RIGHT_EYEBROW`, and the
-nose contours), not hand-written. Hand-transcribed index lists for a 468-point
-topology are a fabrication risk and would produce a taxonomy that silently
-measures the wrong landmarks.
+Hand-transcribed index lists for a 468-point topology are a fabrication risk and
+would produce a taxonomy that silently measures the wrong landmarks. The indices
+must therefore come from a checkable source. **The published constants are not a
+sufficient source**, which was measured rather than assumed.
 
-`validateTopology` runs as a test, so an under-populated or mis-sourced map fails
-the suite rather than degrading measurements quietly.
+`@mediapipe/tasks-vision@1.0.1` exposes eight face constants on `FaceLandmarker`,
+named `FACE_LANDMARKS_*` — not the legacy `FACEMESH_*` names. Each is an edge
+list of `{ start, end }` pairs, which is the right shape for building ordered
+contour runs. Measured coverage:
+
+| Constant | Unique vertices |
+| --- | --- |
+| `FACE_LANDMARKS_LIPS` | 40 |
+| `FACE_LANDMARKS_FACE_OVAL` | 36 |
+| `FACE_LANDMARKS_LEFT_EYE` / `RIGHT_EYE` | 16 each |
+| `FACE_LANDMARKS_LEFT_EYEBROW` / `RIGHT_EYEBROW` | 10 each |
+| `FACE_LANDMARKS_LEFT_IRIS` / `RIGHT_IRIS` | 4 each |
+
+Those cover **136 of 468 vertices. The remaining 332 are unnamed** — there is no
+published nose contour, no bony orbital rim contour, no cheek, and no forehead
+surface. Against the twelve regions:
+
+- **Three map cleanly.** `brow_ridge`, `eyelid_aperture`, `lip_vermilion`.
+- **Three need a geometric split** of an existing constant. `mandible_jawline` and
+  `chin_mentum` from the lower arc of `FACE_OVAL`; `oral_commissure` from the
+  corner vertices of `LIPS`.
+- **Six have no published source.** `nasion_bridge`, `orbital_rim`,
+  `forehead_frontalis`, `nasal_ala`, `cheek_malar`, `nasolabial_fold`.
+
+Note that `FACE_LANDMARKS_LEFT_EYE` traces the eyelid margin — the palpebral
+fissure — so it supplies the *deformable* `eyelid_aperture`, not the rigid
+`orbital_rim`. Both rigid anchors fall in the unsourced six, which means the
+published constants do not supply the alignment basis the whole design rests on.
+
+The package was therefore **not added as a dependency**: 36MB to source three
+regions cleanly and neither rigid anchor is poor value. It remains useful as a
+one-off extraction for the six regions it does cover.
+
+The iris constants are deliberately excluded. Iris geometry is the most
+identifying landmark set on the face and no region in this taxonomy needs it.
+
+**Open decision, blocking implementation.** The six unsourced regions need a
+reproducible derivation. The recommended route is MediaPipe's
+`canonical_face_model.obj`, which carries 3D positions for all 468 vertices and
+is published in the MediaPipe repository rather than shipped in the npm package.
+With real coordinates, region assignment becomes a geometric derivation that a
+committed script can reproduce and a test can re-check — the nasal midline by
+sagittal position and protrusion, the orbital rim by offset outside the palpebral
+contour — rather than a list asserted from memory. Acquiring that file is a
+separate decision, since it means fetching an external asset into the repository.
+
+Until the six are sourced, `validateTopology` fails for `mediapipe-468`, which is
+the intended behaviour: an incomplete map must break the suite rather than
+silently measure the wrong landmarks.
 
 ## Algorithm changes in `postprocess.js`
 
@@ -500,8 +545,16 @@ natural-articulation test guards the false-positive direction; nothing yet
 confirms the true-positive direction. Until real lip-sync fixtures exist, treat
 the separation as designed-for rather than measured.
 
-**Topology sourcing.** If the MediaPipe index map is transcribed incorrectly, the
-regions measure the wrong landmarks and the failure is silent in normal operation.
-`validateTopology` catches structural errors — under-population, collisions,
-out-of-range — but cannot catch a plausible-looking but wrong assignment. The map
-must be derived from published constants, not written from memory.
+**Topology sourcing is an open blocker, not just a caution.** MediaPipe's
+published constants cover 136 of 468 vertices and supply neither rigid alignment
+anchor, so six of the twelve regions have no source yet. This blocks a working
+`mediapipe-468` adapter, though not the taxonomy, the postprocess changes, or any
+test that uses a synthetic topology — those can all be built and verified against
+a procedurally generated adapter while the real map is outstanding.
+
+If an index map is transcribed incorrectly, the regions measure the wrong
+landmarks and the failure is silent in normal operation. `validateTopology`
+catches structural errors — under-population, collisions, out-of-range — but
+cannot catch a plausible-looking but wrong assignment. That is why the six
+unsourced regions need a reproducible geometric derivation from canonical
+coordinates rather than a recalled list, and why the adapter is sequenced last.
