@@ -261,6 +261,111 @@
     );
   }
 
+  // Provisional. The obvious per-region measure -- mean frame-to-frame
+  // displacement -- is wrong, and wrong on the most ordinary content there is:
+  // a person talking moves their lips a great deal between frames, so a
+  // magnitude-based scalar would score every speaking subject as inconsistent.
+  //
+  // What separates natural motion from generated motion is smoothness, not
+  // distance. Muscle acting on tissue has inertia and damping, so natural
+  // trajectories have small second derivatives relative to their first.
+  // Generation producing each frame independently has no such constraint.
+  //
+  // roughness = mean|second difference| / mean|first difference|, which is
+  // scale-free with respect to how far the region actually moved. For a
+  // sinusoid at omega radians per frame the ratio tends to omega; for a
+  // sign-alternating signal it is 2; and if the shape were resampled
+  // independently each frame, first differences would have variance 2*sigma^2
+  // and second differences 6*sigma^2, putting it at sqrt(3) ~ 1.73.
+  //
+  // At a scale of 0.5: a 20-frame articulation cycle scores about 0.61 and the
+  // frame-independent limit about 0.22. The separation is the claim; the
+  // absolute values move with this constant, which is not calibrated.
+  const SHAPE_ROUGHNESS_SCALE = 0.5;
+
+  // A second difference needs three frames.
+  const MIN_REGION_FRAMES = 3;
+
+  function centroidRelative(points) {
+    let cx = 0;
+    let cy = 0;
+    for (const point of points) {
+      cx += point.x;
+      cy += point.y;
+    }
+    cx /= points.length;
+    cy /= points.length;
+    return points.map((point) => ({ x: point.x - cx, y: point.y - cy }));
+  }
+
+  function rmsOver(count, term) {
+    let sum = 0;
+    for (let k = 0; k < count; k += 1) sum += term(k);
+    return Math.sqrt(sum / count);
+  }
+
+  // Returns null -- meaning "omit this region" -- whenever the quantity cannot
+  // be measured. Absent must never reach the caller as 0, which would read
+  // downstream as a measurement that was taken and came back perfect.
+  function regionRoughnessConsistency(shapes, indices, options) {
+    if (shapes.length < MIN_REGION_FRAMES) return null;
+
+    const sequence = [];
+    for (const shape of shapes) {
+      const points = indices.map((index) => shape[index]);
+      // Every frame must carry every landmark, or the differences below would
+      // compare different point sets.
+      if (points.some((point) => !point)) return null;
+      // Removing the centroid isolates shape change from gross region motion.
+      // Without it a jaw that opens or a brow that raises would dominate, and
+      // this would be an expression detector rather than a consistency check.
+      sequence.push(centroidRelative(points));
+    }
+
+    if (options.locallyAligned) {
+      // Articulated regions are bone: their pose may vary but their shape may
+      // not. Rotating each frame onto the previous one removes the hinge and
+      // leaves only shape change, which for bone is a far stronger anomaly
+      // than the same change would be in soft tissue.
+      for (let t = 1; t < sequence.length; t += 1) {
+        sequence[t] = rotateOnto(sequence[t], sequence[t - 1]);
+      }
+    }
+
+    const count = sequence[0].length;
+
+    const first = [];
+    for (let t = 1; t < sequence.length; t += 1) {
+      first.push(
+        rmsOver(count, (k) => {
+          const dx = sequence[t][k].x - sequence[t - 1][k].x;
+          const dy = sequence[t][k].y - sequence[t - 1][k].y;
+          return dx * dx + dy * dy;
+        })
+      );
+    }
+
+    const second = [];
+    for (let t = 2; t < sequence.length; t += 1) {
+      second.push(
+        rmsOver(count, (k) => {
+          const ax = sequence[t][k].x - 2 * sequence[t - 1][k].x + sequence[t - 2][k].x;
+          const ay = sequence[t][k].y - 2 * sequence[t - 1][k].y + sequence[t - 2][k].y;
+          return ax * ax + ay * ay;
+        })
+      );
+    }
+
+    const meanFirst = mean(first);
+    const meanSecond = mean(second);
+    if (meanFirst === null || meanSecond === null) return null;
+
+    // Static: the denominator is near zero and the ratio means nothing.
+    if (meanFirst < options.minRegionMotion) return null;
+
+    return consistencyFrom(meanSecond / meanFirst, SHAPE_ROUGHNESS_SCALE);
+  }
+
   // Spacing variance, accumulated only between landmarks that are genuinely
   // adjacent.
   //
@@ -381,9 +486,28 @@
         detectionConfidences.length
       : null;
 
+    // Per-region scalars, computed in the rigid reference frame. Only produced
+    // when a topology named the landmarks; a region that cannot be measured is
+    // left out of the map rather than given a value.
+    const regions = {};
+    if (options.topology && anchor) {
+      for (const region of regionsApi.FACIAL_REGIONS) {
+        const indices = options.topology.regions?.[region.id] || [];
+        if (indices.length < MIN_LANDMARKS) continue;
+
+        const value = regionRoughnessConsistency(aligned, indices, {
+          minRegionMotion: options.minRegionMotion,
+          locallyAligned: region.rigidity === regionsApi.RIGIDITY_CLASS.ARTICULATED,
+        });
+
+        if (value !== null) regions[region.id] = round(value);
+      }
+    }
+
     const lastShape = truncated[truncated.length - 1];
 
     return {
+      regions,
       summary: {
         faceTrackId: String(track?.faceTrackId ?? 'unassigned').slice(0, 80),
         bounds: boundsOf(lastShape),
@@ -473,7 +597,17 @@
 
     const summarized = tracks
       .slice(0, 16)
-      .map((track) => summarizeTrack(track, { residualScale, topology, rigidIndices }))
+      .map((track) =>
+        summarizeTrack(track, {
+          residualScale,
+          topology,
+          rigidIndices,
+          // Below this a region did not move enough for the roughness ratio to
+          // mean anything. Provisional, tied to the residual scale so the two
+          // move together.
+          minRegionMotion: residualScale / 4,
+        })
+      )
       .filter(Boolean);
 
     if (summarized.length === 0) {
@@ -508,6 +642,20 @@
       }
 
       metrics.alignmentQuality = round(alignmentQuality);
+
+      // Merged across face tracks by taking the worst score per region. A
+      // region is only as consistent as the least consistent face showing it,
+      // and averaging would let one clean face mask another.
+      //
+      // A region absent from every track stays absent: it was not measured,
+      // which is a different statement from measured and found consistent.
+      const regions = {};
+      for (const summary of summarized) {
+        for (const [id, value] of Object.entries(summary.regions || {})) {
+          regions[id] = id in regions ? Math.min(regions[id], value) : value;
+        }
+      }
+      metrics.regions = regions;
     }
 
     // Sufficiency reflects how much usable geometry there was, not how anomalous

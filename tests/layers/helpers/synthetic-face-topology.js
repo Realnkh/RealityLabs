@@ -119,8 +119,58 @@ function framesWithUnstableAnchor(topology, frameCount = 4, amount = 0.015) {
   });
 }
 
+// A moving face.
+//
+// Every non-rigid region deforms smoothly, which is what natural muscle-driven
+// motion looks like: bounded second derivative. The rigid anchor is left alone,
+// because a moving anchor makes the provider abstain and there would be nothing
+// to measure.
+//
+// `jerkyRegion` additionally gets sign-alternating motion of the same amplitude
+// -- the same displacement with no mechanical smoothness, standing in for a
+// generator that produces each frame independently.
+//
+// The per-point factor matters: a uniform shift would translate the region
+// rather than deform it, and translation is removed with the centroid, so it
+// would read as static and abstain.
+// The amplitudes only need to clear the static floor. The roughness ratio is
+// scale-free -- it depends on the shape of the trajectory, not its size -- so
+// the scores below are set by the period and the sign pattern, not by these
+// numbers. They are sized to be realistic for speech: a few percent of face
+// width per frame.
+function movingFrames(
+  topology,
+  { frameCount = 20, jerkyRegion = null, smoothAmount = 0.04, jerkyAmount = 0.02 } = {}
+) {
+  const anchored = new Set(rigidIndices(topology));
+  const jerky = jerkyRegion ? new Set(topology.regions[jerkyRegion]) : null;
+
+  return Array.from({ length: frameCount }, (_, frame) => {
+    const smoothPhase = Math.sin((frame / frameCount) * Math.PI * 2);
+    const jerkSign = frame % 2 === 0 ? 1 : -1;
+
+    return facePoints(topology).map((point, index) => {
+      if (anchored.has(index)) return point;
+
+      const fx = wobble(index, 0);
+      const fy = wobble(index + 11, 0);
+
+      let x = point.x + smoothPhase * smoothAmount * fx;
+      let y = point.y + smoothPhase * smoothAmount * fy;
+
+      if (jerky && jerky.has(index)) {
+        x += jerkSign * jerkyAmount * fx;
+        y += jerkSign * jerkyAmount * fy;
+      }
+
+      return { x, y };
+    });
+  });
+}
+
 module.exports = {
   buildSyntheticTopology,
+  movingFrames,
   indicesFor,
   rigidIndices,
   facePoints,

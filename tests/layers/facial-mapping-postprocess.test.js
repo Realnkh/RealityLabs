@@ -237,7 +237,11 @@ const {
   buildSyntheticTopology,
   facePoints,
   framesWithUnstableAnchor,
+  movingFrames,
 } = require('./helpers/synthetic-face-topology');
+const { FACIAL_REGIONS } = require(
+  '../../src/layers/layer-06-manipulation-analysis/layer-06b-facial-mapping-consistency/regions'
+);
 
 // A ring carrying every landmark, with one enlarged angular gap. Points sit on
 // a circle so the shape has real 2D extent and the Procrustes fit stays well
@@ -374,4 +378,76 @@ test('poseQuality follows the rigid fit, not overall expression', () => {
     poseOf(shakyAnchor) < poseOf(expressive),
     `a shaky anchor must lower poseQuality: ${poseOf(shakyAnchor)} vs ${poseOf(expressive)}`
   );
+});
+
+const regionsOf = (frames, topology) =>
+  postprocessFacialMappingOutputs({
+    tracks: [track(frames)],
+    frameFingerprint: FINGERPRINT,
+    topology,
+  }).metrics.regions;
+
+// The regression guard for the whole magnitude-versus-smoothness decision. A
+// displacement-based scalar would score every speaking subject as inconsistent,
+// because a talking mouth moves a great deal between frames. If anyone reverts
+// the scalar to a magnitude, this fails.
+//
+// The claim is the separation, not an absolute score. At a 20-frame period the
+// roughness ratio puts smooth motion near 0.61 and sign-alternating motion near
+// 0.20; the absolute numbers move with the uncalibrated scale constant, the
+// ordering does not.
+test('smooth motion scores far above jerky motion at the same amplitude', () => {
+  const topology = buildSyntheticTopology();
+
+  const smooth = regionsOf(movingFrames(topology), topology).lip_vermilion;
+  const jerky = regionsOf(
+    movingFrames(topology, { jerkyRegion: 'lip_vermilion', smoothAmount: 0 }),
+    topology
+  ).lip_vermilion;
+
+  assert.ok(smooth > 0.5, `smooth motion scored ${smooth}`);
+  assert.ok(jerky < 0.35, `jerky motion scored ${jerky}`);
+  assert.ok(smooth > jerky * 2, `expected clear separation, got ${smooth} vs ${jerky}`);
+});
+
+test('a region-limited edit is localised to that region', () => {
+  const topology = buildSyntheticTopology();
+  const regions = regionsOf(movingFrames(topology, { jerkyRegion: 'lip_vermilion' }), topology);
+
+  const affected = regions.lip_vermilion;
+  const others = Object.entries(regions)
+    .filter(([id]) => id !== 'lip_vermilion')
+    .map(([, value]) => value);
+
+  assert.ok(others.length > 0, 'other regions must be measured, not absent');
+  assert.ok(
+    others.every((value) => value > affected),
+    `affected ${affected} was not below every other region: ${JSON.stringify(regions)}`
+  );
+});
+
+// Absent must never arrive downstream as 0 or 1: both read as a measurement. A
+// frozen region is a real signal, but it is a coupling question for 6F and 6G,
+// not a geometry-consistency question.
+test('a completely static face reports no regions at all', () => {
+  const topology = buildSyntheticTopology();
+  const shape = facePoints(topology);
+  const regions = regionsOf([shape, shape, shape, shape], topology);
+
+  for (const region of FACIAL_REGIONS) {
+    assert.ok(
+      !(region.id in regions),
+      `${region.id} was emitted for a completely static face`
+    );
+  }
+});
+
+test('region scalars are absent entirely when no topology is supplied', () => {
+  const shape = facePoints(buildSyntheticTopology());
+  const result = postprocessFacialMappingOutputs({
+    tracks: [track([shape, shape, shape])],
+    frameFingerprint: FINGERPRINT,
+  });
+  assert.equal(result.metrics.regions, undefined);
+  assert.equal(result.metrics.alignmentQuality, undefined);
 });
