@@ -479,6 +479,30 @@ test('a pure hinge does not make the jaw look anomalous', () => {
   );
 });
 
+// The walk above runs without a topology, so metrics.regions does not exist
+// there and the guarantee would go untested on the new surface. This repeats it
+// on a result that actually carries a populated map.
+test('the regions map carries scalars only, never coordinates', () => {
+  const topology = buildSyntheticTopology();
+  const result = postprocessFacialMappingOutputs({
+    tracks: [track(movingFrames(topology, { jerkyRegion: 'lip_vermilion' }))],
+    frameFingerprint: FINGERPRINT,
+    topology,
+  });
+
+  const entries = Object.entries(result.metrics.regions);
+  // Not vacuous: there is something to inspect.
+  assert.ok(entries.length > 0, 'expected a populated regions map');
+
+  for (const [id, value] of entries) {
+    assert.equal(typeof value, 'number', `${id} must be a scalar, got ${typeof value}`);
+    assert.ok(Number.isFinite(value), `${id} must be finite`);
+    assert.ok(value >= 0 && value <= 1, `${id} must sit in [0, 1], got ${value}`);
+  }
+
+  assert.equal(typeof result.metrics.alignmentQuality, 'number');
+});
+
 test('region scalars are absent entirely when no topology is supplied', () => {
   const shape = facePoints(buildSyntheticTopology());
   const result = postprocessFacialMappingOutputs({
