@@ -11,6 +11,26 @@ pipeline, performance budgets, and first vertical slice are specified in
 are adapters around one evidence core; they must not develop different evidence
 semantics.
 
+## Local AI claim review
+
+With Ollama running and `qwen2.5vl:3b` installed (`ollama list`), launch
+`npm.cmd start`, expand the overlay and scroll to **Plan a fact check**.
+Paste a claim such as “The city doubled bus ridership between 2022 and 2024”
+and select **Suggest verification steps**. No capture or file is required.
+
+The main process sends the submitted text and a fixed prompt to Ollama at
+`127.0.0.1:11434`. No frames, observation metadata or file contents are
+automatically attached. The app displays a suggested question, primary source
+and comparison as plain text. The model does not look up sources or evaluate
+pixels. Its suggestions never enter evidence, receipts or policy.
+Editing or clearing the text discards the displayed plan and ignores any
+pending reply. Clear does not cancel a request already sent to Ollama.
+The rest of the overlay works without Ollama.
+
+For a live integration check run `npx.cmd electron scripts/smoke-claim-review.js`.
+It disables source enumeration, submits a fictional transit claim through
+the overlay, checks for three suggestions and clears the form.
+
 ## Current MVP
 
 The implemented MVP is the Electron harness. The Chrome extension shell has not

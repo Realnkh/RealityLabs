@@ -205,6 +205,12 @@ async function listCaptureSources() {
 }
 
 function registerIpcHandlers() {
+  const reviewClaim = require('./claim-review').createReviewer();
+  ipcMain.handle('analysis:review-claim', (event, input) => {
+    assertOverlaySender(event);
+    return reviewClaim(input);
+  });
+
   ipcMain.handle('capture:list-sources', async (event) => {
     assertOverlaySender(event);
     return listCaptureSources();

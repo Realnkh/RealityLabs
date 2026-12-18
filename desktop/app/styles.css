@@ -242,6 +242,36 @@ button {
   padding: 15px;
 }
 
+.review-clear {
+  background: transparent;
+  border: none;
+  color: #e0f4fb;
+  cursor: pointer;
+}
+
+#reviewInput {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid rgba(224, 244, 251, 0.35);
+  border-radius: 12px;
+  background: rgba(9, 27, 38, 0.32);
+  color: white;
+  padding: 10px;
+  font: inherit;
+  font-size: 13px;
+}
+
+#reviewInput::placeholder { color: #bdd2db; }
+#reviewOutput {
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#reviewOutput:not(:empty), #reviewOutput strong {
+  display: block;
+  margin-top: 10px;
+}
+
 .secondary-button {
   display: flex;
   width: 100%;

@@ -571,6 +571,55 @@ elements.monitorButton.addEventListener('click', () => {
 });
 
 elements.inspectButton.addEventListener('click', inspectFile);
+const reviewInput = document.querySelector('#reviewInput');
+const reviewButton = document.querySelector('#reviewButton');
+const reviewOutput = document.querySelector('#reviewOutput');
+let reviewRevision = 0;
+let reviewing = false;
+
+function resetReview() {
+  reviewRevision++;
+  reviewOutput.replaceChildren();
+  reviewButton.disabled = reviewing || !reviewInput.value.trim();
+}
+
+reviewInput.addEventListener('input', resetReview);
+document.querySelector('#clearReview').addEventListener('click', () => {
+  reviewInput.value = '';
+  resetReview();
+  reviewInput.focus();
+});
+
+reviewButton.addEventListener('click', async () => {
+  const revision = reviewRevision;
+  reviewing = true;
+  reviewButton.disabled = true;
+  reviewButton.textContent = 'Reviewing locally…';
+  reviewOutput.replaceChildren();
+  try {
+    const result = await bridge.reviewClaim(reviewInput.value);
+    if (revision !== reviewRevision) return;
+    if (result.error) {
+      reviewOutput.textContent = result.error;
+      return;
+    }
+    for (const [key, label] of [
+      ['question', 'Question to investigate'],
+      ['source', 'Where to look'],
+      ['comparison', 'What to compare'],
+    ]) {
+      const heading = document.createElement('strong');
+      heading.textContent = label;
+      reviewOutput.append(heading, result[key]);
+    }
+  } catch {
+    if (revision === reviewRevision) reviewOutput.textContent = 'Review unavailable. Please retry.';
+  } finally {
+    reviewing = false;
+    reviewButton.textContent = 'Suggest verification steps';
+    reviewButton.disabled = !reviewInput.value.trim();
+  }
+});
 elements.refreshSourcesButton.addEventListener('click', loadSources);
 elements.labButton.addEventListener('click', () => {
   bridge.openLab().catch(() => {});

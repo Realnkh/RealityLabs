@@ -191,6 +191,22 @@
             <dl id="assetDetail" class="asset-detail" hidden></dl>
           </section>
 
+          <section class="assessment-card" aria-labelledby="reviewHeading">
+            <div class="section-heading compact">
+              <div>
+                <p class="eyebrow">Local AI · Qwen 2.5 VL 3B</p>
+                <h2 id="reviewHeading">Plan a fact check</h2>
+              </div>
+              <button class="review-clear" id="clearReview" type="button">Clear</button>
+            </div>
+            <p class="helper" id="reviewHint">Only the text you submit goes to local Ollama. AI suggestions can be wrong and do not affect the assessment.</p>
+            <textarea id="reviewInput" aria-label="Claim to investigate" aria-describedby="reviewHint"
+              rows="3" maxlength="1200" spellcheck="false" autocomplete="off"
+              placeholder="Paste a claim or headline…"></textarea>
+            <button id="reviewButton" class="secondary-button" type="button" disabled>Suggest verification steps</button>
+            <div id="reviewOutput" role="status" aria-live="polite"></div>
+          </section>
+
           <section class="assessment-card" aria-labelledby="assessmentHeading">
             <div class="section-heading compact">
               <div>
