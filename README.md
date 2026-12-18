@@ -1,9 +1,58 @@
 # Transpaency
 
-Transpaency is a content-validation companion whose end-user deployment target
-is a Google Chrome extension. The current Windows-first Electron application is
-the development, labeling, pipeline-observation, and desktop-reference harness
-for the layered content-validation architecture in this repository.
+Transpaency is an Electron overlay for inspecting screen content and files.
+It reports what each check established and which questions remain open.
+For example, the app can flag a PNG saved with a JPEG extension while leaving
+the image's origin unresolved.
+
+## Try it in a minute
+
+On Windows with Node.js 22+ and npm, run the following from the repository root.
+
+```powershell
+npm.cmd ci
+npm.cmd start
+```
+
+Expand the floating control and choose **Inspect a file**. Try a copy of a
+PNG renamed with a `.jpg` extension. Compare the detected container with
+the declared extension. This demo works offline after installation and
+requires neither screen capture nor a model.
+
+For live monitoring, select a window and start capture. The renderer samples
+brightness, edges, perceptual hashes and candidate regions. The main process
+validates the summaries and runs the [12-layer pipeline](src/orchestration/validation-session.js).
+Raw screen pixels stay in the renderer. The optional local Qwen feature below
+works on submitted text. Trained visual detectors are still in development.
+
+## Measured performance
+
+Run `npm.cmd run benchmark` to exercise the [Electron benchmark](scripts/benchmark-overlay.js)
+with screen source enumeration disabled. Run `npm.cmd run check` for syntax
+checks and the automated test suite.
+
+| Windows · AMD Ryzen AI 7 350 · Electron 43.2.0 | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: |
+| 1,000 generated frames after 100 warmups | 1.1 ms | 1.4 ms | 1.8 ms |
+
+One local run measured elapsed time from downsampling a 1920×1080 canvas
+to 160×90 through receipt of the assessment in the renderer. This includes
+frame statistics, SHA-256 and perceptual hashing, region discovery, IPC and
+validation. All 1,000 samples had a changed fingerprint and a detected region.
+The benchmark checks that manipulation stays unresolved with no visual model.
+
+The moving stripe pattern gives a repeatable workload. Timings exclude fixture
+drawing, live video acquisition, UI painting and model inference. They describe
+this Electron workload only. Actual screen content and hardware will vary.
+
+## Lighting model experiment
+
+The [MobileNetV3-Small pilot](src/layers/layer-06-manipulation-analysis/layer-06a-lighting-consistency/README.md#reproduce-the-lighting-pilot)
+compares two ONNX exports on generated scenes. Static INT8 quantization
+reduced file size by 70.5% but detection fell from 27 to 3 of 32 local
+lighting changes. The release checks rejected the compressed model.
+
+## Chrome roadmap
 
 The extension target, runtime boundary, model packaging rules, compression
 pipeline, performance budgets, and first vertical slice are specified in

@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "baselineSha256": "833643e5d0099bda8d4f7aa68f4aadbd03ed49e3a0f585036c9576cd4d3df364",
+  "candidateSha256": "f7d4f4b618c5fff8a33945fffb094653087b2281e99e34e4bcd03baa46769e4f",
+  "evaluationSplit": "test",
+  "evaluationDomain": "generated_self_supervised_transformations",
+  "metrics": {
+    "specificity": {
+      "baseline": 1.0,
+      "candidate": 1.0,
+      "delta": 0.0
+    },
+    "falsePositiveRate": {
+      "baseline": 0.0,
+      "candidate": 0.0,
+      "delta": 0.0
+    },
+    "sensitivity": {
+      "baseline": 0.84375,
+      "candidate": 0.09375,
+      "delta": -0.75
+    },
+    "sufficientViewRetention": {
+      "baseline": 1.0,
+      "candidate": 0.9791666666666666,
+      "delta": -0.02083333333333337
+    },
+    "insufficientViewAdmitRate": {
+      "baseline": 0.0,
+      "candidate": 0.125,
+      "delta": 0.125
+    },
+    "maskIouOnLocalRelighting": {
+      "baseline": 0.8059058666121158,
+      "candidate": 0.3979470473775115,
+      "delta": -0.4079588192346043
+    },
+    "unlocalizedHighScoreRate": {
+      "baseline": 0.0,
+      "candidate": 0.0,
+      "delta": 0.0
+    }
+  },
+  "size": {
+    "baselineBytes": 4288023,
+    "candidateBytes": 1266139,
+    "reductionBytes": 3021884,
+    "candidateToBaselineRatio": 0.29527336956914646
+  },
+  "limits": {
+    "minimumSpecificity": 0.995,
+    "maximumSpecificityRegression": 0.0,
+    "maximumSensitivityRegression": 0.02,
+    "maximumMaskIouRegression": 0.02,
+    "maximumInsufficientAdmitRegression": 0.005
+  },
+  "checks": {
+    "baselineThresholdsValidated": false,
+    "candidateThresholdsValidated": false,
+    "candidateSpecificityMeetsTarget": true,
+    "specificityRegressionWithinLimit": true,
+    "sensitivityRegressionWithinLimit": false,
+    "maskIouRegressionWithinLimit": false,
+    "insufficientAdmitRegressionWithinLimit": false,
+    "artifactIsSmaller": true
+  },
+  "passed": false,
+  "warning": "A passing offline comparison is necessary but not sufficient. ONNX Runtime Web WASM/WebGPU parity and Chrome benchmarks remain separate release gates."
+}

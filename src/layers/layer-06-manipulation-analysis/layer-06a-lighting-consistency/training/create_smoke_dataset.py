@@ -32,6 +32,8 @@ def parse_args():
     )
     parser.add_argument("--output", default="runs/smoke-data")
     parser.add_argument("--size", type=int, default=128)
+    parser.add_argument("--pilot", action="store_true",
+                        help="Generate 128 train, 32 validation and 32 test fixtures.")
     parser.add_argument("--force", action="store_true")
     return parser.parse_args()
 
@@ -88,9 +90,10 @@ def main():
     )
 
     rows = []
-    seed = 100
-    for split in ("train", "validation", "test"):
-        for sample_index in range(2):
+    seed = 10000 if args.pilot else 100
+    counts = (128, 32, 32) if args.pilot else (2, 2, 2)
+    for split, count in zip(("train", "validation", "test"), counts):
+        for sample_index in range(count):
             person_id = f"smoke-{split}-{sample_index + 1}"
             image, mask = render_sample(args.size, seed)
             seed += 1
@@ -107,7 +110,7 @@ def main():
                     "split": split,
                     "person_id": person_id,
                     "scene_id": f"scene-{person_id}",
-                    "source_id": "procedural-smoke-v1",
+                    "source_id": "procedural-pilot-v1" if args.pilot else "procedural-smoke-v1",
                     "license": "public-domain-procedural-fixture",
                     "terms_snapshot": "TERMS.txt",
                     "training_permission": "confirmed",

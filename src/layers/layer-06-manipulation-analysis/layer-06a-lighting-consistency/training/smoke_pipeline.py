@@ -15,7 +15,9 @@ def parse_args():
             "that the unvalidated release gate stays closed."
         )
     )
-    parser.add_argument("--output", default="runs/6a-pipeline-smoke")
+    parser.add_argument("--output")
+    parser.add_argument("--pilot", action="store_true",
+                        help="Fine-tune pretrained weights on 192 procedural fixtures.")
     return parser.parse_args()
 
 
@@ -32,7 +34,10 @@ def run(script, *arguments, expected_code=0):
 def main():
     args = parse_args()
     training = Path(__file__).resolve().parent
-    output = Path(args.output).resolve()
+    pilot = args.pilot
+    tag = "procedural-pilot" if pilot else "procedural-smoke"
+    default = "runs/6a-pilot" if pilot else "runs/6a-pipeline-smoke"
+    output = Path(args.output or default).resolve()
     if output.exists() and any(output.iterdir()):
         raise FileExistsError(
             f"{output} is not empty. Use a fresh smoke output directory."
@@ -40,7 +45,8 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
 
     data = output / "data"
-    run(training / "create_smoke_dataset.py", "--output", data)
+    data_options = ["--pilot", "--size", 192] if pilot else []
+    run(training / "create_smoke_dataset.py", "--output", data, *data_options)
     manifest = data / "lighting-manifest.csv"
     run(training / "validate_manifest.py", "--manifest", manifest)
 
@@ -50,18 +56,18 @@ def main():
         "--manifest",
         manifest,
         "--dataset-version",
-        "procedural-smoke-v1",
+        f"{tag}-v1",
         "--output",
         model_dir,
         "--epochs",
-        1,
+        12 if pilot else 1,
         "--batch-size",
-        2,
+        8 if pilot else 2,
         "--workers",
         0,
         "--input-size",
-        96,
-        "--no-pretrained",
+        192 if pilot else 96,
+        *([] if pilot else ["--no-pretrained"]),
     )
     checkpoint = model_dir / "best.pt"
     fp32 = model_dir / "lighting-consistency-fp32.onnx"
@@ -71,7 +77,7 @@ def main():
         "--checkpoint",
         checkpoint,
         "--model-version",
-        "6a-procedural-smoke-fp32-v1",
+        f"6a-{tag}-fp32-v1",
         "--output",
         fp32,
     )
@@ -86,15 +92,22 @@ def main():
         "--output",
         int8,
         "--model-version",
-        "6a-procedural-smoke-int8-v1",
+        f"6a-{tag}-int8-v1",
         "--calibration-rows",
-        2,
+        32 if pilot else 2,
+        "--weight-type",
+        "int8" if pilot else "uint8",
     )
 
     evaluations = {}
     for name, model in (("fp32", fp32), ("int8", int8)):
         calibration = model_dir / f"calibration-{name}.json"
         evaluation = model_dir / f"evaluation-{name}.json"
+        smoke_options = [
+            "--max-false-positive-rate", 1,
+            "--max-insufficient-admit-rate", 1,
+            "--allow-degenerate-smoke",
+        ]
         run(
             training / "calibrate.py",
             "--manifest",
@@ -104,12 +117,8 @@ def main():
             "--output",
             calibration,
             "--version",
-            f"procedural-smoke-{name}-calibration-v1",
-            "--max-false-positive-rate",
-            1,
-            "--max-insufficient-admit-rate",
-            1,
-            "--allow-degenerate-smoke",
+            f"{tag}-{name}-calibration-v1",
+            *([] if pilot else smoke_options),
         )
         run(
             training / "evaluate.py",
@@ -143,7 +152,17 @@ def main():
     result = json.loads(comparison.read_text(encoding="utf-8"))
     if result.get("passed") is not False:
         raise RuntimeError("Unvalidated smoke artifact unexpectedly passed release.")
-    print("Layer 6A pipeline smoke completed.")
+    if pilot:
+        if not result["checks"]["artifactIsSmaller"]:
+            raise RuntimeError("Quantization did not reduce the ONNX file size.")
+        for name in ("fp32", "int8"):
+            report = json.loads(evaluations[name].read_text(encoding="utf-8"))
+            if (report["split"] != "test"
+                    or report["dataset"]["baseRowCount"] != 32
+                    or report["dataset"]["evaluatedTensorCount"] != 128
+                    or report["thresholdsValidated"] is not False):
+                raise RuntimeError(f"Unexpected pilot evaluation for {name}.")
+    print(f"Layer 6A {tag} completed.")
     print(
         "FP32 -> INT8: "
         f"{result['size']['baselineBytes']} -> "
