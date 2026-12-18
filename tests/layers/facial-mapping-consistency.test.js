@@ -225,3 +225,69 @@ test('an open envelope leaves the facial mapping result untouched', async () => 
   assert.equal(evidence.details.processingEnvelopeStatus, 'within_envelope');
 });
 
+
+const { FACIAL_REGIONS } = require(
+  '../../src/layers/layer-06-manipulation-analysis/layer-06b-facial-mapping-consistency/regions'
+);
+
+const metricsWith = (regions) =>
+  normalizeFacialMappingModelResult({
+    status: 'no_anomaly_detected',
+    confidence: 0.5,
+    metrics: { regions },
+  }).metrics;
+
+test('an unknown region id is dropped rather than coerced', () => {
+  const metrics = metricsWith({ lip_vermilion: 0.8, not_a_region: 0.2 });
+  assert.equal(metrics.regions.lip_vermilion, 0.8);
+  assert.ok(!('not_a_region' in metrics.regions));
+});
+
+test('an out-of-range region value is clamped', () => {
+  assert.equal(metricsWith({ lip_vermilion: 4 }).regions.lip_vermilion, 1);
+  assert.equal(metricsWith({ lip_vermilion: -4 }).regions.lip_vermilion, 0);
+});
+
+// The important one. Clamping a non-finite value to an endpoint would turn a
+// measurement that could not be made into 0, which reads downstream as a
+// measurement that was made and came back at the worst possible score.
+test('a non-finite region value drops its key instead of clamping to zero', () => {
+  const metrics = metricsWith({
+    lip_vermilion: 'x',
+    cheek_malar: null,
+    brow_ridge: '',
+    nasal_ala: Number.NaN,
+  });
+  for (const id of ['lip_vermilion', 'cheek_malar', 'brow_ridge', 'nasal_ala']) {
+    assert.ok(!(id in metrics.regions), `${id} should have been dropped`);
+  }
+});
+
+test('the regions map is capped at the taxonomy size', () => {
+  const oversized = {};
+  for (let i = 0; i < 200; i += 1) oversized[`r${i}`] = 0.5;
+  for (const region of FACIAL_REGIONS) oversized[region.id] = 0.5;
+  const metrics = metricsWith(oversized);
+  assert.ok(Object.keys(metrics.regions).length <= FACIAL_REGIONS.length);
+});
+
+test('a non-object regions value becomes an empty map', () => {
+  assert.deepEqual(metricsWith('nope').regions, {});
+  assert.deepEqual(metricsWith(null).regions, {});
+  assert.deepEqual(metricsWith(undefined).regions, {});
+  assert.deepEqual(metricsWith([0.5, 0.5]).regions, {});
+});
+
+test('alignmentQuality is clamped into range', () => {
+  const alignment = (value) =>
+    normalizeFacialMappingModelResult({
+      status: 'no_anomaly_detected',
+      confidence: 0.5,
+      metrics: { alignmentQuality: value },
+    }).metrics.alignmentQuality;
+
+  assert.equal(alignment(0.7), 0.7);
+  assert.equal(alignment(9), 1);
+  assert.equal(alignment(-9), 0);
+  assert.equal(alignment('x'), null);
+});

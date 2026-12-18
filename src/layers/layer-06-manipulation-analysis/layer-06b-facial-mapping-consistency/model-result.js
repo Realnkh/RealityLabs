@@ -1,3 +1,7 @@
+const { FACIAL_REGIONS } = require('./regions');
+
+const VALID_REGION_IDS = new Set(FACIAL_REGIONS.map((region) => region.id));
+
 const FACIAL_MAPPING_STATUS = Object.freeze({
   ANOMALY_DETECTED: 'anomaly_detected',
   NO_ANOMALY_DETECTED: 'no_anomaly_detected',
@@ -89,8 +93,34 @@ function normalizeTemporalWindow(window = {}) {
   };
 }
 
+// Untrusted input crosses here.
+//
+// A key not in the taxonomy is dropped rather than coerced, and a non-finite
+// value drops its key rather than clamping to an endpoint. That second rule is
+// the important one: clamping would turn a measurement that could not be made
+// into 0, which reads downstream as a measurement that was made and came back
+// at the worst possible score. Absent and zero are different statements.
+function normalizeRegions(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+
+  const regions = {};
+  for (const [id, raw] of Object.entries(value)) {
+    if (!VALID_REGION_IDS.has(id)) continue;
+    if (Object.keys(regions).length >= VALID_REGION_IDS.size) break;
+    if (raw === null || raw === '') continue;
+
+    const number = Number(raw);
+    if (!Number.isFinite(number)) continue;
+
+    regions[id] = Math.max(0, Math.min(1, number));
+  }
+  return regions;
+}
+
 function normalizeMetrics(metrics = {}) {
   return {
+    regions: normalizeRegions(metrics.regions),
+    alignmentQuality: boundedNumber(metrics.alignmentQuality, 0, 1),
     landmarkTopologyConsistency: boundedNumber(
       metrics.landmarkTopologyConsistency,
       0,
