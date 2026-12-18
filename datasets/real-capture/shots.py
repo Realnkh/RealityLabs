@@ -147,17 +147,28 @@ def frame_differences(frames):
     return np.abs(following - current).mean(axis=1) / 255.0
 
 
-def effective_sample_size(shot_count, frame_count):
+def effective_sample_size(shot_count, frame_count, detected_shots=None):
     """What the corpus is worth, stated two ways.
 
     Reported so nobody reads a frame count as a sample count. The honest figure
     for anything that depends on independent observations — a specificity target,
     a calibration split — is the shot count, not the frame count.
+
+    `shot_count` must be the shots that contributed a frame. Segmentation counts
+    shots on the timeline, which is a larger number whenever a per-title cap
+    truncated the tail, and a shot that yielded no frame is not an observation.
+    `detected_shots` carries that larger number under a name that cannot be
+    mistaken for sample size; `framesPerShot` divides by the honest one, so a
+    figure below the configured `--per-shot` is a signal the denominator is
+    wrong rather than a property of the footage.
     """
-    return {
+    reported = {
         "frames": frame_count,
         "shots": shot_count,
         "framesPerShot": (
             round(frame_count / shot_count, 2) if shot_count else 0.0
         ),
     }
+    if detected_shots is not None:
+        reported["shotsDetected"] = detected_shots
+    return reported

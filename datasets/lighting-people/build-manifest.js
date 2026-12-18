@@ -4,6 +4,11 @@ const path = require('node:path');
 
 const { ADAPTERS, adapterById, detectAdapter } = require('./adapters');
 const { listImageFiles, buildManifest } = require('./manifest');
+const {
+  PERMITTED_USE,
+  PERMITTED_USE_VALUES,
+  resolveRights,
+} = require('./rights');
 
 const USAGE = `Build a Layer 6A lighting-people dataset manifest.
 
@@ -15,9 +20,15 @@ Options:
   --license <id>      License or agreement the images were obtained under (required)
   --terms-snapshot <id>
                       File or immutable identifier for the reviewed terms (required)
+  --permitted-use <value>
+                      What those terms allow, read off the snapshot (default
+                      unreviewed): ${PERMITTED_USE_VALUES.join(' | ')}
   --confirm-training-permission
-                      Attest that those terms permit model training. Without this
-                      flag, exported trainer rows remain unconfirmed and are rejected.
+                      Attest that you have read those terms. Requires
+                      --permitted-use training_and_evaluation to reach a confirmed
+                      permission: attesting records that you read the licence, it
+                      cannot widen it. Without both, exported trainer rows remain
+                      unconfirmed and the validator rejects them.
   --source-url <url>  Where the dataset was obtained from
   --dataset <id>      Adapter to use instead of auto-detection
   --out <file>        Manifest output path (default: <root>/manifest.json)
@@ -66,6 +77,22 @@ function main() {
     return;
   }
 
+  // Rejected rather than normalized. A value read out of a file might be a
+  // stale export and is better degraded to `unreviewed` than refused, but a
+  // value the operator just typed is a typo they can fix, and silently
+  // recording something narrower than they meant hides the mistake.
+  if (
+    flags['permitted-use'] !== undefined &&
+    !PERMITTED_USE_VALUES.includes(flags['permitted-use'])
+  ) {
+    process.stderr.write(
+      `--permitted-use must be one of: ${PERMITTED_USE_VALUES.join(', ')} ` +
+        `(got "${flags['permitted-use']}")\n`
+    );
+    process.exitCode = 2;
+    return;
+  }
+
   const rootDir = path.resolve(flags.root);
   if (!fs.existsSync(rootDir) || !fs.statSync(rootDir).isDirectory()) {
     process.stderr.write(`Not a directory: ${rootDir}\n`);
@@ -86,18 +113,24 @@ function main() {
     return;
   }
 
+  const rights = resolveRights({
+    license: flags.license,
+    termsSnapshot: flags['terms-snapshot'],
+    permittedUse: flags['permitted-use'],
+    attested: Boolean(flags['confirm-training-permission']),
+  });
+
   const { manifest, skipped } = buildManifest({
     rootDir,
     adapter,
     hash: flags.hash,
     source: {
       datasetId: adapter.id,
-      license: flags.license,
+      license: rights.license,
       sourceUrl: flags['source-url'] ?? null,
-      termsSnapshot: flags['terms-snapshot'],
-      trainingPermission: flags['confirm-training-permission']
-        ? 'confirmed'
-        : 'unconfirmed',
+      termsSnapshot: rights.termsSnapshot,
+      permittedUse: rights.permittedUse,
+      trainingPermission: rights.trainingPermission,
       obtainedBy: 'operator',
       builtAt: new Date().toISOString(),
     },
@@ -108,13 +141,30 @@ function main() {
     : path.join(rootDir, 'manifest.json');
   fs.writeFileSync(outPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
+  // An operator who passed --confirm-training-permission and still sees
+  // "unconfirmed" is owed the reason on the spot. Reading it off the manifest
+  // later is how a corpus ends up rebuilt three times against the wrong axis.
+  //
+  // `unreviewed` is called out separately from a recorded restriction: nothing
+  // was read, so "the terms do not permit training" would state a finding
+  // nobody made, and the fix is to go and read them rather than to give up on
+  // the source.
+  const blocked = rights.attestationIncomplete
+    ? '  (attestation needs both a license and a terms snapshot)'
+    : rights.permittedUse === PERMITTED_USE.UNREVIEWED
+      ? '  (nobody has recorded what the terms permit; pass --permitted-use)'
+      : rights.trainingUseNotPermitted
+        ? '  (the recorded terms do not permit training; attesting cannot widen them)'
+        : '';
+
   process.stdout.write(
     `Adapter:  ${adapter.id}\n` +
       `Images:   ${manifest.counts.images}\n` +
       `Subjects: ${manifest.counts.subjects} ` +
       `(${manifest.counts.multiConditionSubjects} with 2+ lighting conditions)\n` +
       `Skipped:  ${skipped.length}\n` +
-      `Training: ${manifest.source.trainingPermission}\n` +
+      `Permitted use: ${manifest.source.permittedUse}\n` +
+      `Training: ${manifest.source.trainingPermission}${blocked}\n` +
       `Manifest: ${outPath}\n`
   );
 }

@@ -1,12 +1,19 @@
 {
-  "generatedAt": "2026-08-12",
+  "generatedAt": "2026-08-13",
   "titles": 30,
   "rows": 4697,
   "trainable": 0,
+  "byPermittedUse": {
+    "unreviewed": 4697,
+    "training_and_evaluation": 0,
+    "evaluation_only": 0,
+    "prohibited": 0
+  },
   "sampleSize": {
     "frames": 4697,
-    "shots": 3749,
-    "framesPerShot": 1.25
+    "shots": 2350,
+    "framesPerShot": 2.0,
+    "shotsDetected": 3749
   },
   "bySplit": {
     "train": 3866,
@@ -16,9 +23,11 @@
   "validatorReady": false,
   "validatorNote": "Authentic-only corpus. Merge with synthetic rows before running validate_manifest.py, which requires both labels in every split.",
   "warnings": [
-    "4697 of 4697 rows are training_permission=unconfirmed, so validate_manifest.py will reject them. Public domain is a claim about the work's copyright, not an attestation you have recorded \u2014 attest per source once you have checked it.",
+    "4697 of 4697 rows are training_permission=unconfirmed, so validate_manifest.py will reject them.",
+    "4697 of 4697 rows are permitted_use=unreviewed: nobody has recorded what the terms allow, and an unread licence is not a permissive one. Public domain is a claim about the work's copyright, not a record of what you may train on.",
     "person_id is blank on every row, so the validator cannot enforce \u00a74 person isolation. Splitting by title bounds the leak but does not close it: an actor appearing in two films in different splits is still the same face on both sides.",
-    "4697 frames come from 3749 shots. The independent-sample count is the shot count: frames from one shot share a camera, a stock, a scan and a codec. Read any specificity or calibration figure against 3749, not 4697.",
+    "4697 frames come from 2350 shots. The independent-sample count is the shot count: frames from one shot share a camera, a stock, a scan and a codec. Read any specificity or calibration figure against 2350, not 4697.",
+    "1399 of 3749 detected shots contributed no frame, because --max-per-title truncates a title once it has enough. 2350 is the sample size; 3749 is a decode statistic and is not independence.",
     "Film is its own capture signature \u2014 grain, telecine, 24fps motion blur, deliberate grading, heavy codec history. If this becomes the whole authentic class against a synthetic class of modern generator output, 6C and 6D learn 'film vs digital' and will read as excellent while measuring nothing. Mix in modern authentic photography before training."
   ],
   "limitations": [

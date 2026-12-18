@@ -1,0 +1,53 @@
+source_id: deepfake-eval-2024
+title: Deepfake-Eval-2024 (in-the-wild multi-modal deepfake benchmark)
+details_page: https://huggingface.co/datasets/nuriachandra/Deepfake-Eval-2024
+code_page: https://github.com/nuriachandra/Deepfake-Eval-2024
+paper: https://arxiv.org/abs/2503.02857
+retrieved_utc: 2026-08-13T00:42:59Z
+license_basis_asserted: cc-by-sa-4.0-plus-gated-access-agreement
+permitted_use: evaluation_only
+acquired: no
+
+-- terms as read on the date above --
+Stated licence: CC-BY-SA-4.0.
+Access is gated on Hugging Face. Reviewing and accepting the conditions is
+required before any content is served, and access is granted to people at
+research institutions or doing deepfake-detection work, on an institutional
+or company email plus evidence of that work.
+
+The access agreement states that users may only use the dataset for
+evaluation, and that using it for training "goes against the terms of use".
+It also requires agreeing not to use the dataset to develop or improve
+technologies with the potential to harm individuals, institutions, or
+societies. Commercial legal compliance is placed on the user.
+
+Composition, per the paper: 45 hours of video, 56.5 hours of audio, 1,975
+images, from 88 websites in 52 languages, collected in 2024.
+
+-- DETERMINATION --
+permitted_use=evaluation_only.
+
+This is the case the `permitted_use` column was added for. The corpus is a
+good fit for the separately reviewed release set that DATASET_SPECIFICATION.md
+section 7 requires, and it must never enter a training split. Filing it as
+`unreviewed` would lose a usable release set; filing it as
+`training_and_evaluation` would breach the agreement. Neither the JS rights
+gate nor validate_manifest.py will let an attestation move it into training.
+
+-- OPEN QUESTIONS FOR A HUMAN --
+1. Nobody has accepted the access agreement. Accepting it is a decision for
+   the project owner, under their own identity, and it has not been done.
+   Nothing from this dataset is on disk.
+2. The CC-BY-SA-4.0 label covers the compilation and the annotations. The
+   underlying media was collected in the wild from social platforms, and the
+   collectors cannot grant CC-BY-SA over third-party content they did not
+   create. Treat the media rights as unresolved, separate from the dataset
+   licence.
+3. Share-alike. Whether a model evaluated against — not trained on — a
+   BY-SA corpus carries any share-alike obligation is unsettled. Evaluation
+   only is the conservative reading and is what the agreement requires anyway.
+4. The agreement's harm clause and its commercial-use disclaimer both need a
+   human read against what Transpaency actually ships.
+
+Not confirmed by counsel. permitted_use stays as recorded above until a human
+checks this snapshot.

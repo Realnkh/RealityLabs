@@ -35,6 +35,7 @@ class DatasetTests(unittest.TestCase):
                     "source_id": "unit-test",
                     "license": "test",
                     "terms_snapshot": "test-code",
+                    "permitted_use": "training_and_evaluation",
                     "training_permission": "confirmed",
                 }
             )

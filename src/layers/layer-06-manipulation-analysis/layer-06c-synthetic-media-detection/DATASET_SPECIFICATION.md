@@ -42,12 +42,58 @@ Every row must name the source and record:
 
 - the license or agreement;
 - a stable terms snapshot or document reference;
-- `training_permission=confirmed`.
+- `permitted_use`, what the terms allow;
+- `training_permission=confirmed`, that a human has attested.
 
-If permission is unclear, set it to `unconfirmed` and keep the row out of all
-training and evaluation runs. Public availability does not itself grant ML
-training rights. Do not collect real-person face swaps or reenactments without
-the required consent and permitted dataset terms.
+The last two are separate axes and must not be collapsed. `permitted_use` is a
+fact about the license, answerable by reading it. `training_permission` is a
+fact about a person, answerable only by that person. Both must clear before a
+row trains.
+
+`permitted_use` is one of:
+
+| Value | Meaning |
+|---|---|
+| `unreviewed` | Nobody has read the terms. The default. |
+| `training_and_evaluation` | The terms permit both. |
+| `evaluation_only` | The terms permit evaluation and withhold training. |
+| `prohibited` | The terms do not cover this project at all. |
+
+`evaluation_only` exists because good public corpora are routinely released
+under exactly that condition, and section 7 wants a separately reviewed release
+set. Filing such a corpus as `unreviewed` discards a usable release set; filing
+it as permitted breaches the terms.
+
+Attestation cannot raise a row above what `permitted_use` records. This rule
+governs every corpus in the project, not only 6C's, so it is enforced at each
+place a `training_permission=confirmed` can be minted, and re-checked at
+every place one is consumed — five gates, one rule:
+
+| Gate | Where |
+|---|---|
+| Labeling workbench | `normalizeRights` in `src/training/label-store.js` |
+| Real-capture intake | `resolve_rights` in `datasets/real-capture/manifest.py` |
+| Lighting-people intake | `resolveRights` in `datasets/lighting-people/rights.js` |
+| Validators | `validate_manifest.py` under 6A and 6C |
+| Dataset loaders | `dataset.py` under 6A and 6C, the last code before a model reads pixels |
+
+Each forces `training_permission=unconfirmed` for anything short of
+`training_and_evaluation`, and each names the actual blocker rather than telling
+you to attest harder. They restate the rule rather than sharing an
+implementation: four are Python, two are JavaScript, they run against different
+manifest shapes, and the shared thing is this specification. A gate that only
+checked at validation time would be too late — by then the corpus is assembled
+and the manifest already reads as attested.
+
+If permission is unclear, keep `permitted_use=unreviewed` and the row stays out
+of all training and evaluation runs. Public availability does not itself grant
+ML training rights. Do not collect real-person face swaps or reenactments
+without the required consent and permitted dataset terms.
+
+Determinations already recorded live in `training/terms/`. Three are refusals,
+which is the normal outcome and is worth keeping: FaceForensics++ and anything
+derived from it is non-commercial-research only, and Deepfake-Eval-2024 is
+`evaluation_only` under a gated access agreement nobody has accepted yet.
 
 ## 4. Split before deriving media
 
@@ -111,6 +157,7 @@ Start from `training/manifest.example.csv`. Required columns are:
 | `width` / `height` | Stored media dimensions |
 | `license` | License or agreement identifier |
 | `terms_snapshot` | Stable local or published terms reference |
+| `permitted_use` | What the terms allow (see section 3) |
 | `training_permission` | `confirmed` or `unconfirmed` |
 | `provenance_signal_state` | Metadata/watermark audit state |
 | `transformation_history` | Ordered, versioned transformations |

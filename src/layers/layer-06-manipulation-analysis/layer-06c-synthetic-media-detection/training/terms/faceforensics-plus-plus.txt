@@ -1,0 +1,38 @@
+source_id: faceforensics-plus-plus
+title: FaceForensics++ / FaceForensics / DeepFakes Detection Dataset
+details_page: https://github.com/ondyari/FaceForensics
+terms_document: https://kaldir.vc.in.tum.de/faceforensics_tos.pdf
+retrieved_utc: 2026-08-13T00:42:59Z
+license_basis_asserted: request-form-plus-non-commercial-research-eula
+permitted_use: prohibited
+acquired: no
+
+-- terms as read on the date above --
+Access requires submitting a request form; the maintainers send a download
+link once accepted. Use is governed by the FaceForensics Terms of Use.
+
+The terms restrict use of the database to non-commercial research and
+educational purposes, and bind a researcher's employer to the same terms
+where that employer is a for-profit commercial entity.
+
+-- DETERMINATION --
+permitted_use=prohibited, for this project.
+
+Transpaency is a shipped product, not non-commercial research. The
+non-commercial restriction, and the clause reaching through to a commercial
+employer, put this corpus outside what we can use. This is a determination
+about *us*, not a defect in the dataset — FF++ remains the standard academic
+benchmark and the restriction is ordinary for that kind of release.
+
+This blocks FF++ derivatives too, which is what removes Research-DD-VQA from
+consideration on a second, independent ground: its annotations are over FF++
+frames, and it ships no images of its own. See research-dd-vqa.txt.
+
+-- CONSEQUENCE --
+Any 6C corpus row sourced from FF++ or an FF++ derivative is refused at the
+rights gate. Recording it here means the refusal survives with its reason
+attached, rather than being rediscovered the next time someone finds a paper
+built on FF++ — which is most of them.
+
+Not confirmed by counsel. permitted_use stays as recorded above until a human
+checks this snapshot.

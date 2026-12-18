@@ -1,10 +1,21 @@
 {
   "_comment": [
-    "One entry per title. `attested` is the rights gate: it confirms training",
-    "permission only when `license` and `terms_snapshot` are both present, and",
-    "it defaults to false. Public domain is a claim about the work's copyright,",
-    "not a record that you checked it — the third entry shows what an unchecked",
-    "source looks like, and its rows will not pass validate_manifest.py.",
+    "One entry per title. The rights gate has two axes and both must clear.",
+    "",
+    "`permitted_use` is what the terms allow: unreviewed (the default, and the",
+    "honest answer until someone reads them), training_and_evaluation,",
+    "evaluation_only, or prohibited. Anything unrecognised reads as unreviewed,",
+    "so a typo can only narrow a grant, never widen one.",
+    "",
+    "`attested` is your record that you checked. It confirms training permission",
+    "only when `license` and `terms_snapshot` are both present AND",
+    "`permitted_use` is training_and_evaluation — attesting records that you read",
+    "the terms, it cannot widen them. Public domain is a claim about the work's",
+    "copyright, not a record that you checked it.",
+    "",
+    "The three entries below are the three outcomes: trainable, collected but",
+    "not trainable because the licence says so, and unchecked. Only the first",
+    "produces rows validate_manifest.py will accept.",
     "",
     "`person_id` is optional and usually blank. Fill it only where one title is",
     "genuinely one identifiable subject; guessing it is worse than leaving it,",
@@ -17,6 +28,7 @@
       "source_id": "archive-org-night-living-dead",
       "license": "public-domain-us-no-notice",
       "terms_snapshot": "./terms/night-of-the-living-dead.txt",
+      "permitted_use": "training_and_evaluation",
       "attested": true
     },
     {
@@ -25,6 +37,7 @@
       "source_id": "archive-org-his-girl-friday",
       "license": "public-domain-us-not-renewed",
       "terms_snapshot": "./terms/his-girl-friday.txt",
+      "permitted_use": "evaluation_only",
       "attested": true
     },
     {

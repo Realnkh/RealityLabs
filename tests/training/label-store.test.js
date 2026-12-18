@@ -81,13 +81,62 @@ test('an unknown manipulation type falls back to fully_synthetic', () => {
 test('rights default to unconfirmed and only an exact match confirms', () => {
   assert.equal(normalizeRights({}).trainingPermission, 'unconfirmed');
   assert.equal(
-    normalizeRights({ trainingPermission: 'yes' }).trainingPermission,
+    normalizeRights({
+      permittedUse: 'training_and_evaluation',
+      trainingPermission: 'yes',
+    }).trainingPermission,
     'unconfirmed'
   );
   assert.equal(
-    normalizeRights({ trainingPermission: 'confirmed' }).trainingPermission,
+    normalizeRights({
+      permittedUse: 'training_and_evaluation',
+      trainingPermission: 'confirmed',
+    }).trainingPermission,
     'confirmed'
   );
+});
+
+test('permitted use defaults to unreviewed and rejects unknown values', () => {
+  assert.equal(normalizeRights({}).permittedUse, 'unreviewed');
+  assert.equal(normalizeRights({ permittedUse: 'sure' }).permittedUse, 'unreviewed');
+  assert.equal(
+    normalizeRights({ permittedUse: 'evaluation_only' }).permittedUse,
+    'evaluation_only'
+  );
+});
+
+// The gate this whole module exists for: attesting is not a way around what the
+// licence actually says. A corpus released for benchmarking only stays out of
+// training no matter who signs off on it.
+test('attestation cannot confirm training the licence does not permit', () => {
+  for (const permittedUse of ['unreviewed', 'evaluation_only', 'prohibited']) {
+    assert.equal(
+      normalizeRights({ permittedUse, trainingPermission: 'confirmed' })
+        .trainingPermission,
+      'unconfirmed',
+      `${permittedUse} must not be attestable into training`
+    );
+  }
+});
+
+// The two axes answer different questions and a row must keep both answers.
+// Collapsing evaluation_only into unreviewed would lose the only fact that
+// makes a release evaluation set usable.
+test('an evaluation-only source keeps its permitted use on the exported row', () => {
+  const { items } = corpus('a/one.png');
+  const labels = labelsFor(items, () => ({ label: 'authentic' }));
+
+  const [row] = manifestRows({
+    items,
+    labels,
+    rights: {
+      permittedUse: 'evaluation_only',
+      trainingPermission: 'confirmed',
+    },
+  });
+
+  assert.equal(row.permitted_use, 'evaluation_only');
+  assert.equal(row.training_permission, 'unconfirmed');
 });
 
 test('summarize scores calls against folder ground truth', () => {
@@ -153,6 +202,7 @@ test('manifest rows carry every specified column with authentic generator fields
       sourceId: 'consented-camera-set',
       license: 'consented-research-use',
       termsSnapshot: 'terms/consented-v1.txt',
+      permittedUse: 'training_and_evaluation',
       trainingPermission: 'confirmed',
     },
   });

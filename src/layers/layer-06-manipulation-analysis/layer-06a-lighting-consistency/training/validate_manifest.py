@@ -15,9 +15,22 @@ REQUIRED_COLUMNS = {
     "source_id",
     "license",
     "terms_snapshot",
+    "permitted_use",
     "training_permission",
 }
 VALID_SPLITS = {"train", "validation", "test"}
+# What the source's terms permit, as distinct from whether a human attested.
+# This validator gates a *training* manifest, so only training_and_evaluation
+# passes; the other values are recorded so the reason a corpus was refused
+# survives in the manifest instead of being rediscovered later. Same vocabulary
+# and same ladder as Layer 6C's validator, because it is the same rule from
+# DATASET_SPECIFICATION.md section 3.
+VALID_PERMITTED_USE = {
+    "unreviewed",
+    "training_and_evaluation",
+    "evaluation_only",
+    "prohibited",
+}
 
 
 def parse_args():
@@ -71,7 +84,26 @@ def main():
                 f"Row {row_number}: source_id, license, and terms_snapshot "
                 "are required."
             )
-        if row.get("training_permission") != "confirmed":
+        # A ladder, not two independent checks: report the actual blocker once.
+        # "training_permission must be confirmed" is misleading advice when the
+        # terms are what withhold training, and it sends the operator to attest
+        # harder at the one thing that is not broken.
+        permitted_use = row.get("permitted_use", "")
+        if permitted_use not in VALID_PERMITTED_USE:
+            errors.append(
+                f"Row {row_number}: invalid permitted_use {permitted_use!r}."
+            )
+        elif permitted_use == "unreviewed":
+            errors.append(
+                f"Row {row_number}: permitted_use is 'unreviewed'. Read the "
+                "source's terms and record what they permit."
+            )
+        elif permitted_use != "training_and_evaluation":
+            errors.append(
+                f"Row {row_number}: permitted_use is {permitted_use!r}, which "
+                "does not permit training. This is a training manifest."
+            )
+        elif row.get("training_permission") != "confirmed":
             errors.append(
                 f"Row {row_number}: training_permission must be 'confirmed'."
             )

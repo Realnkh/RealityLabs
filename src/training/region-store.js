@@ -514,6 +514,24 @@ function regionExportWarnings(regions) {
     );
   }
 
+  // The boundary export already warns about a join marked discontinuous with no
+  // signal named. This is the same gap on the detector side, and it matters for
+  // the same reason `basis` does: `known` is a claim that the annotator holds
+  // the original or generated the image, and an unexplained box gives a reviewer
+  // no way to check that claim later. The reason is an audit trail, not a model
+  // target — nothing trains on this text.
+  const unexplained = regions.filter(
+    (region) =>
+      isTrainable(region) &&
+      region.label === REGION_LABELS.MANIPULATED &&
+      region.explanation.trim().length === 0
+  ).length;
+  if (unexplained > 0) {
+    warnings.push(
+      `${unexplained} exported ${unexplained === 1 ? 'region records' : 'regions record'} a manipulation without saying what shows there. The box still trains the detector; the call cannot be reviewed.`
+    );
+  }
+
   return warnings;
 }
 

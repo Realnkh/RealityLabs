@@ -385,7 +385,9 @@
               <h3>Rights &amp; provenance</h3>
               <p class="hint">
                 Rows export as <code>unconfirmed</code> until you attest here, and
-                the validator excludes unconfirmed rows from training.
+                the validator excludes unconfirmed rows from training. Attesting
+                does not override what the terms permit — a source recorded as
+                evaluation-only or prohibited stays out of training either way.
               </p>
               <label for="rightsSourceId">Source / collection id</label>
               <input id="rightsSourceId" type="text" maxlength="120" />
@@ -393,6 +395,13 @@
               <input id="rightsLicense" type="text" maxlength="120" />
               <label for="rightsTerms">Terms snapshot reference</label>
               <input id="rightsTerms" type="text" maxlength="200" />
+              <label for="rightsPermittedUse">What the terms permit</label>
+              <select id="rightsPermittedUse">
+                <option value="unreviewed">Unreviewed — nobody has read them</option>
+                <option value="training_and_evaluation">Training and evaluation</option>
+                <option value="evaluation_only">Evaluation only — training withheld</option>
+                <option value="prohibited">Prohibited for this project</option>
+              </select>
               <label for="rightsFamily">Generator family (synthetic rows)</label>
               <input id="rightsFamily" type="text" maxlength="120" />
               <label for="rightsProvider">Generator provider</label>

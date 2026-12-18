@@ -87,11 +87,27 @@ class LightingConsistencyDataset(Dataset):
             "source_id",
             "license",
             "terms_snapshot",
+            "permitted_use",
             "training_permission",
         }
         missing = required.difference(rows[0])
         if missing:
             raise ValueError(f"Manifest is missing columns: {sorted(missing)}")
+        # Both rights axes, checked here as well as at every gate that writes
+        # them. This is the last code between a manifest and a model reading the
+        # pixels, and a CSV is editable — a row asserting `confirmed` under a
+        # licence that permits only evaluation must not train because the
+        # builder that would have caught it was bypassed.
+        not_permitted = [
+            index + 2
+            for index, row in enumerate(rows)
+            if row.get("permitted_use") != "training_and_evaluation"
+        ]
+        if not_permitted:
+            raise ValueError(
+                "Manifest contains rows whose terms do not permit training "
+                f"(permitted_use != 'training_and_evaluation'): {not_permitted[:10]}"
+            )
         unconfirmed = [
             index + 2
             for index, row in enumerate(rows)

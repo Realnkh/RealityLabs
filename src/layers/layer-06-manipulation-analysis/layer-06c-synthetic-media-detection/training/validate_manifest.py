@@ -27,11 +27,22 @@ REQUIRED_COLUMNS = {
     "height",
     "license",
     "terms_snapshot",
+    "permitted_use",
     "training_permission",
     "provenance_signal_state",
     "transformation_history",
 }
 VALID_SPLITS = {"train", "validation", "test"}
+# What the source's terms permit, as distinct from whether a human attested.
+# This validator gates a *training* manifest, so only training_and_evaluation
+# passes; the other values are recorded so the reason a corpus was refused
+# survives in the manifest instead of being rediscovered later.
+VALID_PERMITTED_USE = {
+    "unreviewed",
+    "training_and_evaluation",
+    "evaluation_only",
+    "prohibited",
+}
 VALID_LABELS = {"authentic", "synthetic"}
 VALID_MANIPULATION_TYPES = {
     "none",
@@ -160,7 +171,25 @@ def main():
             errors.append(
                 f"Row {row_number}: license and terms_snapshot are required."
             )
-        if row.get("training_permission") != "confirmed":
+        # A ladder, not three independent checks: report the actual blocker
+        # once. "training_permission must be confirmed" is misleading advice
+        # when the terms are what withhold training.
+        permitted_use = row.get("permitted_use", "")
+        if permitted_use not in VALID_PERMITTED_USE:
+            errors.append(
+                f"Row {row_number}: invalid permitted_use {permitted_use!r}."
+            )
+        elif permitted_use == "unreviewed":
+            errors.append(
+                f"Row {row_number}: permitted_use is 'unreviewed'. Read the "
+                "source's terms and record what they permit."
+            )
+        elif permitted_use != "training_and_evaluation":
+            errors.append(
+                f"Row {row_number}: permitted_use is {permitted_use!r}, which "
+                "does not permit training. This is a training manifest."
+            )
+        elif row.get("training_permission") != "confirmed":
             errors.append(
                 f"Row {row_number}: training_permission must be 'confirmed'."
             )

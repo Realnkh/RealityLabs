@@ -44,6 +44,27 @@ the workbench. `validate_manifest.py` excludes unconfirmed rows, so an unatteste
 corpus cannot silently become a training set. Public availability is not a
 training right.
 
+### Two axes: what the terms permit, and whether a human attested
+
+`permitted_use` records what the source's terms allow — `unreviewed`,
+`training_and_evaluation`, `evaluation_only`, or `prohibited`.
+`training_permission` records whether a person signed off. They answer different
+questions and do not collapse: the first is answerable by reading the licence,
+the second only by that person.
+
+`normalizeRights()` enforces the direction. Attesting cannot raise a row above
+what the terms permit, so anything short of `training_and_evaluation` returns
+`training_permission=unconfirmed` regardless of the checkbox. Catching it later
+in `validate_manifest.py` would be too late — by then the corpus is assembled
+and the manifest reads as attested.
+
+`evaluation_only` exists because good public corpora are routinely released
+under exactly that condition, and `DATASET_SPECIFICATION.md` section 7 wants a
+separately reviewed release set. Recording such a corpus as `unreviewed` would
+discard a usable release set; recording it as permitted would breach the terms.
+Determinations made so far live in
+`src/layers/layer-06-manipulation-analysis/layer-06c-synthetic-media-detection/training/terms/`.
+
 ## `region-store.js`
 
 Human-drawn ground truth for the `findings[]` a Layer 6 model will emit. The

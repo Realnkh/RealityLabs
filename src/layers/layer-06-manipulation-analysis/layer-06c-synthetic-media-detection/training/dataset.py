@@ -98,6 +98,16 @@ class SyntheticMediaDataset(Dataset):
                 f"No rows with split={split!r} in {self.manifest}"
             )
         for row in self.rows:
+            # Both rights axes. The gates that write a manifest already enforce
+            # this, and it is re-checked here because a CSV is editable and this
+            # is the last code before a model reads the pixels. The two are
+            # reported apart so the message names the fix that would work.
+            if row.get("permitted_use") != "training_and_evaluation":
+                raise ValueError(
+                    f"Sample {row.get('sample_id')!r} has permitted_use="
+                    f"{row.get('permitted_use')!r}, which does not permit "
+                    "training. Attesting cannot widen a licence."
+                )
             if row.get("training_permission") != "confirmed":
                 raise ValueError(
                     f"Sample {row.get('sample_id')!r} does not have confirmed "
